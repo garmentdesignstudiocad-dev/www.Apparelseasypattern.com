@@ -67,7 +67,12 @@ router.use((req, res, next) => {
     });
 
     uploadProductMedia(req, res, error => {
-      if (error) return res.status(400).send('Upload failed. Use JPG, PNG or WebP photos, MP4/WebM video, or a PDF size chart. Reload the editor to try again.');
+      if (error) {
+        if (error.code === 'LIMIT_FILE_SIZE') {
+          return res.status(413).send('Uploaded media exceeds the server file size limit (10 MB per photo/PDF, 100 MB per video). Existing photos were preserved.');
+        }
+        return res.status(400).send('Upload failed. Use JPG, PNG or WebP photos, MP4/WebM video, or a PDF size chart. Reload the editor to try again.');
+      }
 
       if (!req.session.productMediaCsrf || typeof req.body._csrf !== 'string' ||
           req.body._csrf !== req.session.productMediaCsrf) {
@@ -221,9 +226,11 @@ function productSetup(product, files = []) {
   const filesWithoutUpload = files.filter(file => file.purpose !== 'other' && !file.hasPrivateFile);
   const sizesComplete = Array.isArray(product.available_sizes) && product.available_sizes.length > 0;
   const options = product.pattern_options || {};
-  const mappedFileSizes = new Set(product.mappedFileSizes || (product.digital_file_map || []).map(file => file.size));
+  const dualSizes = require('../services/dualSizeService');
+  const mappedSizesList = product.mappedFileSizes || (product.digital_file_map || []).map(file => file.size);
+  const mappedFileSizes = new Set(mappedSizesList);
   const missingMappedSizes = sizesComplete && options.printable !== false
-    ? product.available_sizes.filter(size => !mappedFileSizes.has(size))
+    ? product.available_sizes.filter(size => !mappedSizesList.some(mapped => dualSizes.isSizeMatch(mapped, size, '', product)))
     : [];
   const hasPrivateMappedFiles = mappedFileSizes.size > 0;
   const filesComplete = (product.hasPrivateBaseFile || hasPrivateMappedFiles || files.length > 0)
@@ -579,9 +586,11 @@ router.get('/products/:id/document/:documentId', adminAuth, async (req, res, nex
 
 router.get('/products/:id/preview', adminAuth, async (req, res, next) => {
   try {
-    const product = await Product.findById(req.params.id).select('+editor_draft').lean();
+    const product = await Product.findById(req.params.id).select('+digital_file +digital_file_map +editor_draft').lean();
     if (!product) return res.sendStatus(404);
+    const mergedPdfPreviews = { ...(product.pdf_previews || {}), ...(product.editor_draft?.pdf_previews || {}) };
     req.adminPreviewProduct = { ...product, ...(product.editor_draft || {}) };
+    if (Object.keys(mergedPdfPreviews).length) req.adminPreviewProduct.pdf_previews = mergedPdfPreviews;
     res.locals.adminPreviewProduct = true;
     delete req.adminPreviewProduct.editor_draft;
     req.params.slug = req.adminPreviewProduct.slug;
@@ -598,7 +607,9 @@ router.get('/products/:id/edit', adminAuth, async (req, res) => {
       return res.redirect('/admin/products');
     }
     const hasDraftTechPackPrice = product.editor_draft?.tech_pack_price !== undefined;
+    const mergedPdfPreviews = { ...(product.pdf_previews || {}), ...(product.editor_draft?.pdf_previews || {}) };
     Object.assign(product, product.editor_draft || {});
+    if (Object.keys(mergedPdfPreviews).length) product.pdf_previews = mergedPdfPreviews;
     delete product.editor_draft;
     const productFiles = await ProductFile.find({ product_id: product._id }).sort({ createdAt: -1 }).select('+digital_file').lean();
     // ProductFile is the published selling-price source used by cart and checkout.
@@ -610,6 +621,28 @@ router.get('/products/:id/edit', adminAuth, async (req, res) => {
     }
     product.mappedFiles=(product.digital_file_map || []).map(({format,size,file,original_name})=>({format,size,fileType:path.extname(file).slice(1),fileName:original_name || ''}));
     product.mappedFileSizes=product.mappedFiles.map(file=>file.size);
+    const dualSizes = require('../services/dualSizeService');
+    const productOrders = await Order.find({ 'items.product_id': product._id }).select('items.product_id items.selected_sizes items.physical_sizes items.trial_sizes').lean();
+    const lockedSet = new Set();
+    for (const ord of productOrders) {
+      for (const it of ord.items || []) {
+        if (String(it.product_id) !== String(product._id)) continue;
+        for (const s of [...(it.selected_sizes || []), ...(it.physical_sizes || []), ...Object.keys(it.trial_sizes || {})]) {
+          lockedSet.add(dualSizes.canonicalSize(s, product).toLowerCase());
+        }
+      }
+    }
+    for (const mf of product.mappedFiles) lockedSet.add(dualSizes.canonicalSize(mf.size, product).toLowerCase());
+    for (const ed of (product.editor_documents || []).filter(d => d.pattern)) lockedSet.add(dualSizes.canonicalSize(ed.size, product).toLowerCase());
+    for (const pf of productFiles.filter(f => f.upload_slot === 'basic_pattern_pdf' && f.free_basic_size)) lockedSet.add(dualSizes.canonicalSize(pf.free_basic_size, product).toLowerCase());
+    const sizeConfigs = dualSizes.getSizeConfigs(product).map(cfg => {
+      const fmts = [
+        ...product.mappedFiles.filter(mf => dualSizes.isSizeMatch(mf.size, cfg.alpha, mf.format, product)).map(mf => mf.format.toUpperCase()),
+        ...(product.editor_documents || []).filter(ed => ed.pattern && dualSizes.isSizeMatch(ed.size, cfg.alpha, ed.format, product)).map(ed => ed.format.toUpperCase() + ' (draft)')
+      ];
+      return { ...cfg, locked: lockedSet.has(cfg.alpha.toLowerCase()), formats: [...new Set(fmts)] };
+    });
+    const pdfPreviews = require('../services/pdfPreviewService').resolveAdmin(product, productFiles);
     delete product.digital_file_map;
     product.hasPrivateBaseFile = Boolean(product.digital_file);
     delete product.digital_file;
@@ -621,6 +654,8 @@ router.get('/products/:id/edit', adminAuth, async (req, res) => {
     res.render('admin/product-editor', {
       title: 'Edit Product',
       productFiles,
+      pdfPreviews,
+      sizeConfigs,
       productSetup: productSetup(product, productFiles),
       editingProduct: product,
       productForm: product,
@@ -694,8 +729,53 @@ router.post('/products/:id/edit', adminAuth, async (req, res) => {
       }
     }
     const mediaBase = { ...product.toObject(), ...(product.editor_draft || {}) };
+    const mergedPreviews = { ...(product.pdf_previews || {}), ...(product.editor_draft?.pdf_previews || {}) };
+    const pdfPreview = require('../services/pdfPreviewService');
+    for (const slot of pdfPreview.PREVIEW_SLOTS) {
+      if (['on', '1', true].includes(req.body['remove_pdf_preview_' + slot.key])) {
+        mergedPreviews[slot.key] = { status: 'unavailable', preview_image: '', source_name: '', source_slot: '', source_file: '', sample_mode: 'partial_watermarked', error: '', updated_at: new Date().toISOString() };
+      }
+    }
     const candidate = { ...productForm, ...collectMediaUpdate(mediaBase, req.body, req.files) };
+    if (Object.keys(mergedPreviews).length) candidate.pdf_previews = mergedPreviews;
     if (!publishTechPackPrice) delete candidate.tech_pack_price;
+
+    // Prevent unsafe deletion of sizes referenced by existing orders, files, or entitlements.
+    if (candidate.size_configs !== undefined || candidate.available_sizes !== undefined) {
+      const dualSizes = require('../services/dualSizeService');
+      const prevProductObj = product.toObject();
+      const prevConfigs = (Array.isArray(prevProductObj.size_configs) && prevProductObj.size_configs.length)
+        ? dualSizes.getSizeConfigs(prevProductObj)
+        : (prevProductObj.available_sizes || []).map(a => ({ alpha: dualSizes.canonicalSize(a, prevProductObj) }));
+      const nextAlphas = new Set((candidate.size_configs ? candidate.size_configs.map(c => c.alpha) : candidate.available_sizes || []).map(s => String(s).trim().toLowerCase()));
+      const removed = prevConfigs.filter(cfg => cfg.alpha && !nextAlphas.has(cfg.alpha.toLowerCase()));
+      if (removed.length) {
+        const [prodOrders, basicFiles] = await Promise.all([
+          Order.find({ 'items.product_id': product._id }).select('items.product_id items.selected_sizes items.physical_sizes items.trial_sizes').lean(),
+          ProductFile.find({ product_id: product._id, upload_slot: 'basic_pattern_pdf' }).select('free_basic_size').lean()
+        ]);
+        const protectedSet = new Set();
+        for (const ord of prodOrders) {
+          for (const it of ord.items || []) {
+            if (String(it.product_id) !== String(product._id)) continue;
+            for (const s of [...(it.selected_sizes || []), ...(it.physical_sizes || []), ...Object.keys(it.trial_sizes || {})]) {
+              protectedSet.add(dualSizes.canonicalSize(s, prevProductObj).toLowerCase());
+            }
+          }
+        }
+        for (const mf of prevProductObj.digital_file_map || []) protectedSet.add(dualSizes.canonicalSize(mf.size, prevProductObj).toLowerCase());
+        for (const ed of prevProductObj.editor_documents || []) if (ed.pattern) protectedSet.add(dualSizes.canonicalSize(ed.size, prevProductObj).toLowerCase());
+        for (const bf of basicFiles) if (bf.free_basic_size) protectedSet.add(dualSizes.canonicalSize(bf.free_basic_size, prevProductObj).toLowerCase());
+        const blocking = removed.find(cfg => protectedSet.has(cfg.alpha.toLowerCase()));
+        if (blocking) {
+          return res.redirect(buildRedirectUrl(
+            `/admin/products/${product._id}/edit`,
+            `Cannot delete size ${blocking.alpha} because it is referenced by existing orders or pattern files. Uncheck Enabled to disable it instead.`,
+            'error'
+          ));
+        }
+      }
+    }
     if (adminAction !== 'activate' && adminAction !== 'deactivate') {
       const validation = new Product({ ...product.toObject(), ...candidate });
       await validation.validate();
@@ -987,6 +1067,182 @@ router.post('/products/:productId/direct-file/:fileId/delete', adminAuth, async 
     return res.json({ success: true });
   } catch (err) {
     return res.status(500).json({ error: 'Delete failed' });
+  }
+});
+
+router.get('/products/:id/sample-preview/:slot', adminAuth, async (req, res, next) => {
+  try {
+    const pdfPreview = require('../services/pdfPreviewService');
+    const slot = String(req.params.slot || '').toLowerCase();
+    if (!pdfPreview.PREVIEW_SLOT_MAP.has(slot)) return res.sendStatus(404);
+    const product = await Product.findById(req.params.id).select('+editor_draft').lean();
+    if (!product) return res.sendStatus(404);
+    const entry = product.editor_draft?.pdf_previews?.[slot] || product.pdf_previews?.[slot];
+    if (!entry || entry.status !== 'generated') return res.sendStatus(404);
+    const file = await pdfPreview.previewFilePath(entry.preview_image);
+    if (!file) return res.sendStatus(404);
+    res.set('Content-Type', 'image/png');
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.set('X-Robots-Tag', 'noindex, nofollow');
+    res.set('Cache-Control', 'no-store');
+    return res.sendFile(file);
+  } catch (error) { next(error); }
+});
+
+router.post('/products/:productId/pdf-preview/:slot', adminAuth, (req, res, next) => directPatternUpload.single('file')(req, res, error => {
+  if (!error) return next();
+  logError('PDF preview upload rejected:', error);
+  return res.status(error.code === 'LIMIT_FILE_SIZE' ? 413 : 400).json({ error: error.code === 'LIMIT_FILE_SIZE' ? 'File exceeds the 50 MB upload limit.' : 'Invalid upload. Select one PDF file and try again.' });
+}), async (req, res) => {
+  let pendingPath;
+  try {
+    if (!req.session.productMediaCsrf || req.body._csrf !== req.session.productMediaCsrf) return res.status(403).json({ error: 'Reload the product editor and try again.' });
+    const pdfPreview = require('../services/pdfPreviewService');
+    const slot = String(req.params.slot || '').toLowerCase();
+    const slotMeta = pdfPreview.PREVIEW_SLOT_MAP.get(slot);
+    if (!slotMeta) return res.status(400).json({ error: 'Unsupported preview slot.' });
+    const product = await Product.findById(req.params.productId).select('+digital_file_map +editor_draft +editor_documents').lean();
+    if (!product) return res.status(404).json({ error: 'Product not found' });
+
+    const delivery = require('../services/digitalDeliveryService');
+    let pdfBytes, sourceName, sourceSlot, sourceFile, sampleMode = 'partial_watermarked';
+
+    if (req.file && req.file.buffer && req.file.buffer.length) {
+      const validation = require('../services/digitalUploadValidation');
+      const ext = validation.validate(req.file.originalname, req.file.buffer, 'pdf', req.file.mimetype, 50 * 1024 * 1024);
+      if (ext !== '.pdf') return res.status(400).json({ error: 'Only PDF files can be used to generate sample previews.' });
+      await fs.promises.mkdir(delivery.root(), { recursive: true });
+      const name = crypto.randomBytes(24).toString('hex') + '.pdf';
+      pendingPath = path.join(await delivery.privateRoot(), name);
+      await fs.promises.writeFile(pendingPath, req.file.buffer, { flag: 'wx', mode: 0o600 });
+      pdfBytes = req.file.buffer;
+      sourceName = req.file.originalname;
+      sourceFile = name;
+      const isPublicSafeSample = slotMeta.allowPublicSafeSample && req.body.public_safe_sample === '1';
+      sampleMode = isPublicSafeSample ? 'public_safe_sample' : 'partial_watermarked';
+      sourceSlot = isPublicSafeSample ? slot + '_sample_pdf' : slot + '_preview_pdf';
+      pendingPath = null;
+    } else if (req.body.regenerate === '1') {
+      const existingDraft = product.editor_draft?.pdf_previews?.[slot] || product.pdf_previews?.[slot];
+      const slotSources = pdfPreview.SOURCE_SLOTS_BY_PREVIEW[slot];
+      let sourceRef = existingDraft?.source_file ? { file: existingDraft.source_file, original_name: existingDraft.source_name, source_slot: existingDraft.source_slot } : null;
+      if (!sourceRef) {
+        const stagedDoc = (product.editor_documents || []).find(d =>
+          (d.pattern && slotSources.patternFormats.includes(d.format) && /\.pdf$/i.test(d.file || d.original_name || '')) ||
+          (!d.pattern && slotSources.productFileSlots.includes(d.format) && /\.pdf$/i.test(d.file || d.original_name || ''))
+        );
+        if (stagedDoc) sourceRef = { file: stagedDoc.file, original_name: stagedDoc.original_name, source_slot: stagedDoc.format };
+      }
+      if (!sourceRef) {
+        const mappedDoc = (product.digital_file_map || []).find(m =>
+          slotSources.patternFormats.includes(m.format) && /\.pdf$/i.test(m.file || m.original_name || '')
+        );
+        if (mappedDoc) sourceRef = { file: mappedDoc.file, original_name: mappedDoc.original_name, source_slot: mappedDoc.format };
+      }
+      if (!sourceRef) {
+        const pf = await ProductFile.findOne({ product_id: product._id, active: true, upload_slot: { $in: slotSources.productFileSlots }, file_type: /^pdf$/i }).sort({ createdAt: -1 }).select('+digital_file').lean();
+        if (pf?.digital_file) sourceRef = { file: pf.digital_file, original_name: pf.file_name, source_slot: pf.upload_slot };
+      }
+      if (!sourceRef) return res.status(400).json({ error: 'No uploaded PDF found for this slot. Upload a PDF first.' });
+      const resolvedPath = await delivery.filePath(sourceRef.file);
+      if (!resolvedPath) return res.status(404).json({ error: 'Uploaded PDF file could not be located in private storage.' });
+      pdfBytes = await fs.promises.readFile(resolvedPath);
+      sourceName = sourceRef.original_name || slotMeta.label;
+      sourceSlot = sourceRef.source_slot || '';
+      sourceFile = sourceRef.file;
+      // Never convert a commercial file to a full sample preview on regeneration.
+      sampleMode = ['measurement_sample_pdf', 'techpack_sample_pdf', 'measurement_sample_pdf', 'tech_pack_sample_pdf'].includes(sourceSlot) && slotMeta.allowPublicSafeSample
+        ? 'public_safe_sample'
+        : 'partial_watermarked';
+    } else {
+      return res.status(400).json({ error: 'Choose a PDF file to upload.' });
+    }
+
+    let previewResult;
+    try {
+      previewResult = await pdfPreview.generateFromPdf(pdfBytes, {
+        slot,
+        mode: sampleMode,
+        sourceName,
+        sourceSlot,
+        sourceFile
+      });
+    } catch (convError) {
+      previewResult = {
+        status: 'failed',
+        preview_image: '',
+        source_name: String(sourceName || '').slice(0, 240),
+        source_slot: sourceSlot || '',
+        source_file: sourceFile || '',
+        sample_mode: sampleMode,
+        error: convError.message || 'PDF preview conversion failed.',
+        updated_at: new Date().toISOString()
+      };
+    }
+
+    await Product.updateOne({ _id: product._id }, [{
+      $set: {
+        editor_draft: {
+          $mergeObjects: [
+            { $ifNull: ['$editor_draft', {}] },
+            {
+              pdf_previews: {
+                $mergeObjects: [
+                  { $ifNull: ['$editor_draft.pdf_previews', {}] },
+                  { [slot]: { $literal: previewResult } }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }]);
+
+    if (previewResult.status === 'failed') {
+      return res.status(422).json({ success: false, slot, status: 'failed', error: previewResult.error, preview: previewResult });
+    }
+    return res.json({
+      success: true,
+      slot,
+      status: 'generated',
+      sourceName: previewResult.source_name,
+      sampleMode: previewResult.sample_mode,
+      draftPreviewUrl: `/admin/products/${product._id}/sample-preview/${slot}?v=${Date.now()}`
+    });
+  } catch (err) {
+    if (pendingPath) await fs.promises.unlink(pendingPath).catch(() => {});
+    logError('PDF preview generation error:', err);
+    return res.status(err.status || 500).json({ error: err.status ? err.message : 'PDF preview conversion failed.' });
+  }
+});
+
+router.post('/products/:productId/pdf-preview/:slot/delete', adminAuth, async (req, res) => {
+  try {
+    if (!req.session.productMediaCsrf || req.body._csrf !== req.session.productMediaCsrf) return res.sendStatus(403);
+    const pdfPreview = require('../services/pdfPreviewService');
+    const slot = String(req.params.slot || '').toLowerCase();
+    if (!pdfPreview.PREVIEW_SLOT_MAP.has(slot)) return res.status(400).json({ error: 'Unsupported preview slot.' });
+    const cleared = { status: 'unavailable', preview_image: '', source_name: '', source_slot: '', source_file: '', sample_mode: 'partial_watermarked', error: '', updated_at: new Date().toISOString() };
+    await Product.updateOne({ _id: req.params.productId }, [{
+      $set: {
+        editor_draft: {
+          $mergeObjects: [
+            { $ifNull: ['$editor_draft', {}] },
+            {
+              pdf_previews: {
+                $mergeObjects: [
+                  { $ifNull: ['$editor_draft.pdf_previews', {}] },
+                  { [slot]: { $literal: cleared } }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }]);
+    return res.json({ success: true, slot, status: 'unavailable' });
+  } catch (err) {
+    return res.status(500).json({ error: 'Could not remove preview.' });
   }
 });
 

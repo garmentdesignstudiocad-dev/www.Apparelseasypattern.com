@@ -5,6 +5,7 @@ const OrderItemSchema = new Schema({
   product_type: String,
   category: String,
   trial_sizes: {type: Object},
+  size_labels: {type: Schema.Types.Mixed, default: undefined},
   product_name: String,
   selected_formats: {type:[String],default:[]},
   selected_sizes: {type:[String],default:[]},

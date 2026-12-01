@@ -13,7 +13,12 @@ for(const [url,kind,interest] of [['/pattern-updates','patterns','Digital Patter
       data=kind==='books'?{email,name:'',whatsapp:'',interest,source:url}:validation.lead({...req.body,email,interest,source:url});
     }catch(error){return render(res.status(400),kind,req.body,error.message);}
     if(req.session.lastPatternLead && Date.now()-req.session.lastPatternLead<30000)return render(res.status(429),kind,req.body,'Please wait 30 seconds before sending another request.');
-    await require('../services/patternLeads').save(data);req.session.lastPatternLead=Date.now();
+    let protectionClaim;
+    try { protectionClaim = await require('../services/enquiryProtection').accept(req, data); }
+    catch (error) { return require('../services/enquiryProtection').reject(req, res, error); }
+    try { await require('../services/patternLeads').save(data); }
+    catch (error) { await require('../services/enquiryProtection').release(protectionClaim); throw error; }
+    req.session.lastPatternLead=Date.now();
     return render(res,kind,{},'',true);
   }));
 }

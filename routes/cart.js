@@ -151,6 +151,8 @@ router.post('/cart/add', async (req, res) => {
         product.name,
       product_type: product.product_type,
       category: product.category,
+      size_configs: Array.isArray(product.size_configs) && product.size_configs.length ? product.size_configs : undefined,
+      size_labels: require('../services/dualSizeService').snapshotSizeLabels(product, [...(req.body.selected_sizes || []), ...(req.body.physical_sizes || []), ...Object.keys(req.body.trial_sizes || {})]),
       selected_formats: req.body.printable_selected !== false && Array.isArray(req.body.selected_sizes) && req.body.selected_sizes.length
         ? (await require('../services/digitalDeliveryService').availableBundleFormats(product, req.body.selected_sizes)).length > 0
           ? await require('../services/digitalDeliveryService').availableBundleFormats(product, req.body.selected_sizes)

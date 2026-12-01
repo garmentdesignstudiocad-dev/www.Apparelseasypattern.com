@@ -846,6 +846,7 @@ async function postCheckout(
         product_name: product.name,
         product_type: product.product_type,
         category: product.category,
+        size_labels: require('../services/dualSizeService').snapshotSizeLabels(product, [...(item.selected_sizes || []), ...(item.physical_sizes || []), ...Object.keys(item.trial_sizes || {})]),
         trial_sizes: item.trial_sizes,
         printable_selected: item.printable_selected !== false,
         selected_formats: orderItemFormats,

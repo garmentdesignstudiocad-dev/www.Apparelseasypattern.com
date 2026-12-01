@@ -37,18 +37,22 @@
     "test:customer-account": "node scripts/testCustomerAccount.js"
   },
   "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
     "csv-parser": "^3.2.1",
     "dotenv": "^16.3.1",
     "ejs": "^3.1.9",
     "express": "^4.18.4",
     "express-session": "^1.19.0",
+    "ipaddr.js": "^1.9.1",
     "knex": "^3.3.0",
     "mongodb": "^7.5.0",
     "mongoose": "^7.5.0",
     "multer": "^2.4.0",
+    "mupdf": "^1.28.6",
     "mysql2": "^3.23.2",
     "nodemailer": "^10.0.13",
     "pdf-lib": "^1.17.1",
+    "proxy-addr": "^2.0.8",
     "razorpay": "^2.9.8"
   },
   "devDependencies": {

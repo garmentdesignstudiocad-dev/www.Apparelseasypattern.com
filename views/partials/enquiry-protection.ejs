@@ -1,0 +1,10 @@
+<label hidden aria-hidden="true">Leave this field blank<input name="website" type="text" tabindex="-1" autocomplete="off"></label>
+<% if (typeof enquiryTurnstile !== 'undefined' && enquiryTurnstile.enabled) { %>
+  <% if (enquiryTurnstile.ready) { %>
+    <div class="studio-wide cf-turnstile" data-sitekey="<%= enquiryTurnstile.siteKey %>" data-action="<%= enquiryTurnstile.action %>" data-size="flexible"></div>
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+    <noscript><p role="alert">Please enable JavaScript to complete the security check.</p></noscript>
+  <% } else { %>
+    <p class="studio-wide" role="alert">Enquiry verification is temporarily unavailable. Please try again later.</p>
+  <% } %>
+<% } %>

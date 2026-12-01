@@ -3,8 +3,10 @@ const slots = [
   ['digital_2', 'Digital Soft Copy - Image 2', 'soft_copy_bundle_roll.jpg'],
   ['measurement', 'Measurement Chart - Image 3', 'measurement_chart.jpg'],
   ['tech_pack', 'Basic Construction Tech Pack - Image 4', 'tech_pack.jpg'],
-  ['physical', 'Physical Pattern - Image Slot 5', ''],
-  ['mini_marker', 'Mini Marker - Image Slot 6', ''],
+  ['physical', 'Physical Pattern - Hard Copy Illustration (Image 5)', 'img5_pattern_hard.jpg'],
+  ['physical_2', 'Physical Pattern - Full-Scale Hard Copy (Optional)', ''],
+  ['mini_marker', 'Mini Marker - Cutting Layout Illustration (Image 6)', 'img6_mini_marker.jpg'],
+  ['optimized_marker', 'Conception / Optimized Mini Marker Illustration (Optional)', ''],
   ['trial', 'Trial Fit Sample - Image 7', 'trial_fit_sample.jpg']
 ];
 function resolve(product = {}) {

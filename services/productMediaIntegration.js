@@ -43,7 +43,7 @@ function publicGarmentMedia(product) {
     }
   };
   const images = Array.isArray(p.images) ? p.images : [];
-  return { ...p, option_images: require('./optionIllustrations').resolve(p), images: [photo(images[0]), ...images.slice(1).map(photo).filter(Boolean)], sample_image_url: photo(p.sample_image_url) };
+  return { ...p, option_images: require('./optionIllustrations').resolve(p), pdf_previews: require('./pdfPreviewService').resolvePublic(p), images: [photo(images[0]), ...images.slice(1).map(photo).filter(Boolean)], sample_image_url: photo(p.sample_image_url) };
 }
 
 function getFiles(files, field) {

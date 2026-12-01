@@ -22,9 +22,9 @@ const allowed = {
 const limits = {
   fieldSize: 1024 * 1024,
   fileSize: 100 * 1024 * 1024,
-  files: 24,
-  fields: 150,
-  parts: 170
+  files: 30,
+  fields: 180,
+  parts: 210
 };
 
 function signatureMatches(buffer, mime) {

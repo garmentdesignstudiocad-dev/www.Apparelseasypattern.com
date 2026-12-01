@@ -1333,6 +1333,9 @@
   <%
     // Approved gallery images for Basic Slim Fit Shirt
     const _dualSizes = typeof dualSizes !== 'undefined' ? dualSizes : { displaySize: s => s, canonicalizeSizes: s => s || [], isSizeMatch: (a, b) => String(a) === String(b) };
+    const _isAdminDraftPreview = typeof adminPreviewProduct !== 'undefined' && adminPreviewProduct;
+    const _pdfPreviews = product.pdf_previews || {};
+    const samplePreviewUrl = slot => (_isAdminDraftPreview ? ('/admin/products/' + product._id + '/sample-preview/' + slot) : ('/product/' + product.slug + '/sample-preview/' + slot));
     const galleryImages = (product.images || []).filter(Boolean);
     const mainImageSrc = galleryImages[0] || '';
 
@@ -1497,13 +1500,25 @@
             <div class="option-illustrations-row" style="display:flex;gap:12px;margin:10px 0 12px;flex-wrap:wrap;">
               <div style="flex:1;min-width:140px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;padding:8px;text-align:center;">
                 <% if (product.option_images?.digital_1) { %><img src="<%= product.option_images.digital_1 %>" alt="Digital CAD Pattern Sheet (DXF/PDF)" style="width:100%;max-height:160px;object-fit:contain;border-radius:4px;display:block;margin:0 auto 6px;"><% } else { %><p>No illustration configured.</p><% } %>
-                <span style="font-size:11.5px;font-weight:600;color:var(--ref-text-muted);">CAD Tiled Sheet Layout</span>
+                <span style="font-size:11.5px;font-weight:600;color:var(--ref-text-muted);">CAD Tiled Sheet Layout (Illustrative Graphic)</span>
               </div>
               <div style="flex:1;min-width:140px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;padding:8px;text-align:center;">
                 <% if (product.option_images?.digital_2) { %><img src="<%= product.option_images.digital_2 %>" alt="Continuous Plotter Roll (HPGL/PLT)" style="width:100%;max-height:160px;object-fit:contain;border-radius:4px;display:block;margin:0 auto 6px;"><% } else { %><p>No illustration configured.</p><% } %>
-                <span style="font-size:11.5px;font-weight:600;color:var(--ref-text-muted);">Plotter Roll &amp; Cut Outline</span>
+                <span style="font-size:11.5px;font-weight:600;color:var(--ref-text-muted);">Plotter Roll &amp; Cut Outline (Illustrative Graphic)</span>
               </div>
             </div>
+            <% if (_pdfPreviews.soft_copy?.status === 'generated') { const pv = _pdfPreviews.soft_copy; %>
+              <div class="pdf-sample-preview-card" data-preview-slot="soft_copy" style="margin:10px 0 12px;background:#F0FDF4;border:1px solid #86EFAC;border-radius:8px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <img src="<%= samplePreviewUrl('soft_copy') %>?v=<%= encodeURIComponent(pv.updated_at || '') %>" alt="Soft Copy PDF sample preview" style="width:84px;height:62px;object-fit:contain;background:#FFF;border:1px solid #CBD5E1;border-radius:4px;">
+                  <div>
+                    <div style="font-size:12px;font-weight:700;color:#166534;">Actual Pattern PDF Sample Preview</div>
+                    <div style="font-size:11px;color:#475569;"><%= pv.source_name || 'Digital Pattern PDF' %> &middot; Partial watermarked preview (original private)</div>
+                  </div>
+                </div>
+                <button type="button" class="btn ghost small btn-view-pdf-sample" data-preview-src="<%= samplePreviewUrl('soft_copy') %>?v=<%= encodeURIComponent(pv.updated_at || '') %>" data-preview-title="Digital Soft Copy Pattern — Sample Preview" data-preview-mode="<%= pv.sample_mode %>" style="border:1px solid #0B192C;color:#0B192C;font-weight:700;font-size:12px;padding:6px 12px;border-radius:6px;background:#FFF;cursor:pointer;">View Sample</button>
+              </div>
+            <% } %>
 
             <!-- Single Master Soft Copy Selection Card -->
             <label class="ref-option-card soft-copy-master-card <%= digitalReady ? '' : 'ref-option-card--disabled' %>" id="softCopyMasterCard" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;cursor:pointer;margin-bottom:12px;padding:14px;border:1.5px solid var(--ref-border);border-radius:10px;background:#FFFFFF;transition:all 0.15s ease;">
@@ -1675,8 +1690,20 @@
             <!-- Measurement Chart Illustration (Collage Image 3) -->
             <div style="margin:10px 0 12px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;padding:8px;max-width:280px;">
               <% if (product.option_images?.measurement) { %><img src="<%= product.option_images.measurement %>" alt="Measurement Chart Specification" style="width:100%;max-height:175px;object-fit:contain;border-radius:4px;display:block;margin:0 auto 6px;"><% } else { %><p>No illustration configured.</p><% } %>
-              <span style="font-size:11.5px;font-weight:600;color:var(--ref-text-muted);display:block;text-align:center;">Body Measurement Spec Guide</span>
+              <span style="font-size:11.5px;font-weight:600;color:var(--ref-text-muted);display:block;text-align:center;">Body Measurement Spec Guide (Illustrative Graphic)</span>
             </div>
+            <% if (_pdfPreviews.measurement?.status === 'generated') { const pv = _pdfPreviews.measurement; %>
+              <div class="pdf-sample-preview-card" data-preview-slot="measurement" style="margin:10px 0 12px;background:#F0FDF4;border:1px solid #86EFAC;border-radius:8px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <img src="<%= samplePreviewUrl('measurement') %>?v=<%= encodeURIComponent(pv.updated_at || '') %>" alt="Measurement Chart PDF sample preview" style="width:84px;height:62px;object-fit:contain;background:#FFF;border:1px solid #CBD5E1;border-radius:4px;">
+                  <div>
+                    <div style="font-size:12px;font-weight:700;color:#166534;">Actual Measurement Chart Sample Preview</div>
+                    <div style="font-size:11px;color:#475569;"><%= pv.source_name || 'Measurement Chart PDF' %> &middot; <%= pv.sample_mode === 'public_safe_sample' ? 'Owner public-safe sample' : 'Protected partial watermarked preview' %></div>
+                  </div>
+                </div>
+                <button type="button" class="btn ghost small btn-view-pdf-sample" data-preview-src="<%= samplePreviewUrl('measurement') %>?v=<%= encodeURIComponent(pv.updated_at || '') %>" data-preview-title="Basic Measurement Chart — Sample Preview" data-preview-mode="<%= pv.sample_mode %>" style="border:1px solid #0B192C;color:#0B192C;font-weight:700;font-size:12px;padding:6px 12px;border-radius:6px;background:#FFF;cursor:pointer;">View Sample</button>
+              </div>
+            <% } %>
 
             <p style="font-size:12.5px;color:var(--ref-text-muted);margin:0 0 10px;">Optional technical measurement documents. Select the document you want to purchase.</p>
             <% if (!measurementFiles.length) { %>
@@ -1706,8 +1733,20 @@
             <!-- Basic Construction Tech Pack Illustration (Collage Image 4) -->
             <div style="margin:10px 0 12px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;padding:8px;max-width:280px;">
               <% if (product.option_images?.tech_pack) { %><img src="<%= product.option_images.tech_pack %>" alt="Basic Construction Tech Pack" style="width:100%;max-height:175px;object-fit:contain;border-radius:4px;display:block;margin:0 auto 6px;"><% } else { %><p>No illustration configured.</p><% } %>
-              <span style="font-size:11.5px;font-weight:600;color:var(--ref-text-muted);display:block;text-align:center;">Garment Construction Details &amp; POM</span>
+              <span style="font-size:11.5px;font-weight:600;color:var(--ref-text-muted);display:block;text-align:center;">Garment Construction Details &amp; POM (Illustrative Graphic)</span>
             </div>
+            <% if (_pdfPreviews.tech_pack?.status === 'generated') { const pv = _pdfPreviews.tech_pack; %>
+              <div class="pdf-sample-preview-card" data-preview-slot="tech_pack" style="margin:10px 0 12px;background:#F0FDF4;border:1px solid #86EFAC;border-radius:8px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <img src="<%= samplePreviewUrl('tech_pack') %>?v=<%= encodeURIComponent(pv.updated_at || '') %>" alt="Tech Pack PDF sample preview" style="width:84px;height:62px;object-fit:contain;background:#FFF;border:1px solid #CBD5E1;border-radius:4px;">
+                  <div>
+                    <div style="font-size:12px;font-weight:700;color:#166534;">Actual Tech Pack Sample Preview</div>
+                    <div style="font-size:11px;color:#475569;"><%= pv.source_name || 'Tech Pack PDF' %> &middot; <%= pv.sample_mode === 'public_safe_sample' ? 'Owner public-safe sample' : 'Protected partial watermarked preview' %></div>
+                  </div>
+                </div>
+                <button type="button" class="btn ghost small btn-view-pdf-sample" data-preview-src="<%= samplePreviewUrl('tech_pack') %>?v=<%= encodeURIComponent(pv.updated_at || '') %>" data-preview-title="Basic Construction Tech Pack — Sample Preview" data-preview-mode="<%= pv.sample_mode %>" style="border:1px solid #0B192C;color:#0B192C;font-weight:700;font-size:12px;padding:6px 12px;border-radius:6px;background:#FFF;cursor:pointer;">View Sample</button>
+              </div>
+            <% } %>
 
             <label class="ref-option-card <%= techPackFile ? '' : 'disabled-add' %>" id="techPackCard">
               <div class="ref-card-cb" id="techPackCheckMark">
@@ -1745,15 +1784,40 @@
 
           <!-- STEP 4 — PHYSICAL PATTERN — HARD COPY (BROWN SHEET) (Owner PowerPoint Slide 9 & 10) -->
           <div class="ref-step-section" id="section-physical-pattern">
-<% if (product.option_images?.physical) { %><img src="<%= product.option_images.physical %>" alt="physical illustration" style="width:100%;max-height:175px;object-fit:contain"><% } else { %><p>No illustration configured.</p><% } %>
             <div class="ref-step-header">
               <div class="ref-step-title">
                 <span class="ref-step-num">4</span>
                 <span>PATTERN HARD COPY &mdash; Physical Printout</span>
               </div>
             </div>
+            <div class="option-illustrations-row" style="display:flex;gap:12px;margin:10px 0 12px;flex-wrap:wrap;">
+              <% if (product.option_images?.physical) { %>
+                <div style="flex:1;min-width:140px;max-width:280px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;padding:8px;text-align:center;">
+                  <img src="<%= product.option_images.physical %>" alt="Physical Hard Copy Pattern Illustration" style="width:100%;max-height:175px;object-fit:contain;border-radius:4px;display:block;margin:0 auto 6px;">
+                  <span style="font-size:11.5px;font-weight:600;color:var(--ref-text-muted);">Printed Pattern Copy Set (Illustrative Graphic)</span>
+                </div>
+              <% } %>
+              <% if (product.option_images?.physical_2) { %>
+                <div style="flex:1;min-width:140px;max-width:280px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;padding:8px;text-align:center;">
+                  <img src="<%= product.option_images.physical_2 %>" alt="Full-Scale Garment Pattern Hard Copy Illustration" style="width:100%;max-height:175px;object-fit:contain;border-radius:4px;display:block;margin:0 auto 6px;">
+                  <span style="font-size:11.5px;font-weight:600;color:var(--ref-text-muted);">Full-Scale Garment Pattern Sheet (Illustrative Graphic)</span>
+                </div>
+              <% } %>
+            </div>
+            <% if (_pdfPreviews.physical?.status === 'generated') { const pv = _pdfPreviews.physical; %>
+              <div class="pdf-sample-preview-card" data-preview-slot="physical" style="margin:10px 0 12px;background:#F0FDF4;border:1px solid #86EFAC;border-radius:8px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <img src="<%= samplePreviewUrl('physical') %>?v=<%= encodeURIComponent(pv.updated_at || '') %>" alt="Physical Pattern PDF layout preview" style="width:84px;height:62px;object-fit:contain;background:#FFF;border:1px solid #CBD5E1;border-radius:4px;">
+                  <div>
+                    <div style="font-size:12px;font-weight:700;color:#166534;">Actual Printed Pattern Layout Preview</div>
+                    <div style="font-size:11px;color:#475569;"><%= pv.source_name || 'Physical Pattern PDF' %> &middot; Partial watermarked layout preview</div>
+                  </div>
+                </div>
+                <button type="button" class="btn ghost small btn-view-pdf-sample" data-preview-src="<%= samplePreviewUrl('physical') %>?v=<%= encodeURIComponent(pv.updated_at || '') %>" data-preview-title="Physical Pattern Hard Copy — Layout Sample Preview" data-preview-mode="<%= pv.sample_mode %>" style="border:1px solid #0B192C;color:#0B192C;font-weight:700;font-size:12px;padding:6px 12px;border-radius:6px;background:#FFF;cursor:pointer;">View Sample</button>
+              </div>
+            <% } %>
 
-            <% const isPhysicalEnabled = product.pattern_options?.physical !== false && configuredSizes.length > 0 && configuredSizes.every(size => Number(product.size_prices?.find(row=>row.size===size)?.price ?? physicalPrice)>0); %>
+            <% const isPhysicalEnabled = product.pattern_options?.physical !== false && configuredSizes.length > 0 && configuredSizes.every(size => Number(product.size_prices?.find(row=>_dualSizes.isSizeMatch(row.size,size,'',product))?.price ?? physicalPrice)>0); %>
             <label class="ref-option-card <%= !isPhysicalEnabled ? 'ref-option-card--disabled' : '' %>" id="physicalPrintoutCard" style="margin-bottom:12px;<%= !isPhysicalEnabled ? 'opacity:0.6;cursor:not-allowed;' : '' %>">
               <div class="ref-card-cb" id="physicalPrintoutCheckMark">
                 <span style="display:none">&#10003;</span>
@@ -1822,13 +1886,30 @@
 
           <!-- STEP 5 — FABRIC CONSUMPTION MINI MARKER (Owner PowerPoint Slide 9 & 11) -->
           <div class="ref-step-section" id="section-mini-marker">
-<% if (product.option_images?.mini_marker) { %><img src="<%= product.option_images.mini_marker %>" alt="mini marker illustration" style="width:100%;max-height:175px;object-fit:contain"><% } else { %><p>No illustration configured.</p><% } %>
             <div class="ref-step-header">
               <div class="ref-step-title">
                 <span class="ref-step-num">5</span>
                 <span>FABRIC CONSUMPTION MINI MARKER &mdash; Solid (Default)</span>
               </div>
             </div>
+            <% if (product.option_images?.mini_marker) { %>
+              <div style="margin:10px 0 12px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;padding:8px;max-width:280px;">
+                <img src="<%= product.option_images.mini_marker %>" alt="Mini Marker Cutting Layout Illustration" style="width:100%;max-height:175px;object-fit:contain;border-radius:4px;display:block;margin:0 auto 6px;">
+                <span style="font-size:11.5px;font-weight:600;color:var(--ref-text-muted);display:block;text-align:center;">Mini Marker Cutting Layout (Illustrative Graphic)</span>
+              </div>
+            <% } %>
+            <% if (_pdfPreviews.mini_marker?.status === 'generated') { const pv = _pdfPreviews.mini_marker; %>
+              <div class="pdf-sample-preview-card" data-preview-slot="mini_marker" style="margin:10px 0 12px;background:#F0FDF4;border:1px solid #86EFAC;border-radius:8px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <img src="<%= samplePreviewUrl('mini_marker') %>?v=<%= encodeURIComponent(pv.updated_at || '') %>" alt="Mini Marker PDF sample preview" style="width:84px;height:62px;object-fit:contain;background:#FFF;border:1px solid #CBD5E1;border-radius:4px;">
+                  <div>
+                    <div style="font-size:12px;font-weight:700;color:#166534;">Actual Mini Marker Layout Preview</div>
+                    <div style="font-size:11px;color:#475569;"><%= pv.source_name || 'Mini Marker PDF' %> &middot; Partial watermarked layout preview</div>
+                  </div>
+                </div>
+                <button type="button" class="btn ghost small btn-view-pdf-sample" data-preview-src="<%= samplePreviewUrl('mini_marker') %>?v=<%= encodeURIComponent(pv.updated_at || '') %>" data-preview-title="Fabric Consumption Mini Marker — Sample Preview" data-preview-mode="<%= pv.sample_mode %>" style="border:1px solid #0B192C;color:#0B192C;font-weight:700;font-size:12px;padding:6px 12px;border-radius:6px;background:#FFF;cursor:pointer;">View Sample</button>
+              </div>
+            <% } %>
             <p style="font-size:12.5px;color:var(--ref-text-muted);margin:0 0 10px;">
               Basic solid-fabric consumption markers for the selected garment and size.
             </p>
@@ -1850,6 +1931,24 @@
             <p style="font-size:12.5px;color:var(--ref-text-muted);margin:0 0 12px;">
               Specify fabric repeat dimensions for custom engineered marker requests.
             </p>
+            <% if (product.option_images?.optimized_marker) { %>
+              <div style="margin:10px 0 12px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;padding:8px;max-width:280px;">
+                <img src="<%= product.option_images.optimized_marker %>" alt="Conception Optimized Mini Marker Illustration" style="width:100%;max-height:175px;object-fit:contain;border-radius:4px;display:block;margin:0 auto 6px;">
+                <span style="font-size:11.5px;font-weight:600;color:var(--ref-text-muted);display:block;text-align:center;">Conception / Optimized Marker Layout (Illustrative Graphic)</span>
+              </div>
+            <% } %>
+            <% if (_pdfPreviews.optimized_marker?.status === 'generated') { const pv = _pdfPreviews.optimized_marker; %>
+              <div class="pdf-sample-preview-card" data-preview-slot="optimized_marker" style="margin:10px 0 12px;background:#F0FDF4;border:1px solid #86EFAC;border-radius:8px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <img src="<%= samplePreviewUrl('optimized_marker') %>?v=<%= encodeURIComponent(pv.updated_at || '') %>" alt="Optimized Marker PDF sample preview" style="width:84px;height:62px;object-fit:contain;background:#FFF;border:1px solid #CBD5E1;border-radius:4px;">
+                  <div>
+                    <div style="font-size:12px;font-weight:700;color:#166534;">Actual Optimized Marker Layout Preview</div>
+                    <div style="font-size:11px;color:#475569;"><%= pv.source_name || 'Optimized Marker PDF' %> &middot; Partial watermarked layout preview</div>
+                  </div>
+                </div>
+                <button type="button" class="btn ghost small btn-view-pdf-sample" data-preview-src="<%= samplePreviewUrl('optimized_marker') %>?v=<%= encodeURIComponent(pv.updated_at || '') %>" data-preview-title="Optimized / Custom Mini Marker — Sample Preview" data-preview-mode="<%= pv.sample_mode %>" style="border:1px solid #0B192C;color:#0B192C;font-weight:700;font-size:12px;padding:6px 12px;border-radius:6px;background:#FFF;cursor:pointer;">View Sample</button>
+              </div>
+            <% } %>
 
             <div class="custom-marker-tabs" role="tablist">
               <button type="button" class="custom-marker-tab-btn active" id="tabBtnStripes" role="tab" aria-selected="true" aria-controls="panelStripes">
@@ -2078,6 +2177,53 @@
         </form>
       </div>
     </section>
+
+    <%
+      const hasRichDescription = Boolean(
+        product.detailed_description ||
+        product.fit_characteristics ||
+        product.key_features ||
+        product.suitable_uses ||
+        product.construction_details
+      );
+    %>
+    <% if (hasRichDescription) { %>
+      <section class="pd-description-section" id="product-detailed-description" style="margin-top:32px;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:14px;padding:24px;">
+        <h2 style="margin:0 0 16px;font-size:20px;font-weight:800;color:#0B192C;">Pattern Overview, Fit &amp; Construction Details</h2>
+        <% if (product.detailed_description) { %>
+          <div style="margin-bottom:16px;">
+            <h3 style="margin:0 0 6px;font-size:14px;font-weight:700;color:#1E293B;">Detailed Description</h3>
+            <p style="margin:0;font-size:14px;line-height:1.65;color:#334155;white-space:pre-line;"><%= product.detailed_description %></p>
+          </div>
+        <% } %>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;">
+          <% if (product.fit_characteristics) { %>
+            <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:14px;">
+              <h3 style="margin:0 0 6px;font-size:13.5px;font-weight:700;color:#0B192C;">Fit Characteristics</h3>
+              <p style="margin:0;font-size:13px;line-height:1.6;color:#334155;white-space:pre-line;"><%= product.fit_characteristics %></p>
+            </div>
+          <% } %>
+          <% if (product.key_features) { %>
+            <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:14px;">
+              <h3 style="margin:0 0 6px;font-size:13.5px;font-weight:700;color:#0B192C;">Key Features &amp; Advantages</h3>
+              <p style="margin:0;font-size:13px;line-height:1.6;color:#334155;white-space:pre-line;"><%= product.key_features %></p>
+            </div>
+          <% } %>
+          <% if (product.suitable_uses) { %>
+            <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:14px;">
+              <h3 style="margin:0 0 6px;font-size:13.5px;font-weight:700;color:#0B192C;">Suitable Uses / Applications</h3>
+              <p style="margin:0;font-size:13px;line-height:1.6;color:#334155;white-space:pre-line;"><%= product.suitable_uses %></p>
+            </div>
+          <% } %>
+          <% if (product.construction_details) { %>
+            <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:14px;">
+              <h3 style="margin:0 0 6px;font-size:13.5px;font-weight:700;color:#0B192C;">Construction Overview</h3>
+              <p style="margin:0;font-size:13px;line-height:1.6;color:#334155;white-space:pre-line;"><%= product.construction_details %></p>
+            </div>
+          <% } %>
+        </div>
+      </section>
+    <% } %>
 
     <!-- =========================================================================
          MEASUREMENT SIZE CHART & HOW TO MEASURE SECTION
@@ -2320,6 +2466,21 @@
       </div>
     </div>
     <% } %>
+
+    <!-- Safe PDF Sample Preview Modal -->
+    <div id="pdfSamplePreviewBackdrop" class="modal-backdrop-custom" style="display:none;" aria-hidden="true"></div>
+    <div id="pdfSamplePreviewModal" class="size-guide-modal" role="dialog" aria-modal="true" aria-labelledby="pdfSamplePreviewTitle" style="display:none;max-width:760px;">
+      <div class="size-guide-header">
+        <h3 id="pdfSamplePreviewTitle" style="margin:0;font-size:17px;font-weight:700;color:#0B192C;">Document Sample Preview</h3>
+        <button type="button" id="closePdfSampleModalBtn" class="size-guide-close" aria-label="Close sample preview">&times;</button>
+      </div>
+      <div id="pdfSampleModeNote" style="font-size:12px;color:#475569;margin:8px 0 12px;padding:8px 10px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:6px;">
+        Protected partial preview generated from the uploaded document. Full commercial PDF files are delivered privately after verified payment.
+      </div>
+      <div style="background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;padding:10px;text-align:center;max-height:70vh;overflow:auto;">
+        <img id="pdfSamplePreviewImg" src="" alt="Protected PDF Sample Preview" style="max-width:100%;height:auto;object-fit:contain;display:block;margin:0 auto;">
+      </div>
+    </div>
 
     <!-- Fullscreen Image Zoom Lightbox Modal with Multi-Photo & Front/Back Navigation -->
     <!-- FREE BASIC PATTERN MODAL (One Claim Overall Per Email and Mobile) -->
@@ -3475,6 +3636,31 @@
       }
     });
 
+    // Safe PDF Sample Preview Modal Controls
+    const pdfSampleModal = document.getElementById('pdfSamplePreviewModal');
+    const pdfSampleBackdrop = document.getElementById('pdfSamplePreviewBackdrop');
+    const pdfSampleImg = document.getElementById('pdfSamplePreviewImg');
+    const pdfSampleTitle = document.getElementById('pdfSamplePreviewTitle');
+    const pdfSampleNote = document.getElementById('pdfSampleModeNote');
+    function closePdfSampleModal() {
+      if (pdfSampleModal) pdfSampleModal.style.display = 'none';
+      if (pdfSampleBackdrop) pdfSampleBackdrop.style.display = 'none';
+    }
+    document.querySelectorAll('.btn-view-pdf-sample').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (pdfSampleImg) pdfSampleImg.src = btn.dataset.previewSrc || '';
+        if (pdfSampleTitle) pdfSampleTitle.textContent = btn.dataset.previewTitle || 'Document Sample Preview';
+        if (pdfSampleNote) {
+          pdfSampleNote.textContent = btn.dataset.previewMode === 'public_safe_sample'
+            ? 'Owner-approved public-safe sample preview. Full paid documents remain private until verified payment.'
+            : 'Protected partial watermarked preview generated from the uploaded PDF. Original paid document remains private until verified payment.';
+        }
+        if (pdfSampleBackdrop) pdfSampleBackdrop.style.display = 'block';
+        if (pdfSampleModal) pdfSampleModal.style.display = 'block';
+      });
+    });
+    document.getElementById('closePdfSampleModalBtn')?.addEventListener('click', closePdfSampleModal);
+    pdfSampleBackdrop?.addEventListener('click', closePdfSampleModal);
 
   })();
   </script>

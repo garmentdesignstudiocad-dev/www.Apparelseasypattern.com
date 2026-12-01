@@ -794,6 +794,35 @@
           <textarea name="description" rows="3" maxlength="3000" placeholder="Professional slim fit shirt pattern with multiple file formats, measurement chart and construction guide." style="width:100%;padding:10px 14px;border:1px solid var(--admin-border);border-radius:8px;font-size:13.5px"><%= productForm.description || '' %></textarea>
         </label>
 
+        <div id="admin-detailed-descriptions" style="background:#F8FAFC;border:1px solid var(--admin-border);border-radius:10px;padding:16px;margin-bottom:18px">
+          <h3 style="margin:0 0 8px;font-size:14.5px;color:var(--admin-navy)">Public Product Description &amp; Fit Advantages</h3>
+          <p style="margin:0 0 12px;font-size:12px;color:#64748B">Describe the pattern in your own wording. Do not paste paid measurement tables here. Saved in Draft until Publish Product.</p>
+          <label class="admin-product-field--wide" style="display:block;margin-bottom:12px">
+            <span style="display:block;font-weight:700;color:var(--admin-navy);margin-bottom:4px">Detailed Description</span>
+            <textarea name="detailed_description" rows="3" maxlength="8000" placeholder="Describe silhouette, pattern accuracy, grading quality and production readiness..." style="width:100%;padding:10px 14px;border:1px solid var(--admin-border);border-radius:8px;font-size:13.5px"><%= productForm.detailed_description || '' %></textarea>
+          </label>
+          <div class="admin-product-fields" style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:12px">
+            <label>
+              <span style="display:block;font-weight:700;color:var(--admin-navy);margin-bottom:4px">Fit Characteristics</span>
+              <textarea name="fit_characteristics" rows="3" maxlength="4000" placeholder="Tailored shoulder balance, contoured waist, armhole ease..." style="width:100%;padding:10px 14px;border:1px solid var(--admin-border);border-radius:8px;font-size:13.5px"><%= productForm.fit_characteristics || '' %></textarea>
+            </label>
+            <label>
+              <span style="display:block;font-weight:700;color:var(--admin-navy);margin-bottom:4px">Key Features &amp; Advantages</span>
+              <textarea name="key_features" rows="3" maxlength="4000" placeholder="List key advantages of this fit block (one per line)..." style="width:100%;padding:10px 14px;border:1px solid var(--admin-border);border-radius:8px;font-size:13.5px"><%= productForm.key_features || '' %></textarea>
+            </label>
+          </div>
+          <div class="admin-product-fields" style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+            <label>
+              <span style="display:block;font-weight:700;color:var(--admin-navy);margin-bottom:4px">Suitable Uses / Applications</span>
+              <textarea name="suitable_uses" rows="3" maxlength="4000" placeholder="Formal office wear, boutique tailoring, garment sampling..." style="width:100%;padding:10px 14px;border:1px solid var(--admin-border);border-radius:8px;font-size:13.5px"><%= productForm.suitable_uses || '' %></textarea>
+            </label>
+            <label>
+              <span style="display:block;font-weight:700;color:var(--admin-navy);margin-bottom:4px">Public Construction Information</span>
+              <textarea name="construction_details" rows="3" maxlength="4000" placeholder="Two-piece collar stand, back yoke, cuff placket construction..." style="width:100%;padding:10px 14px;border:1px solid var(--admin-border);border-radius:8px;font-size:13.5px"><%= productForm.construction_details || '' %></textarea>
+            </label>
+          </div>
+        </div>
+
         <!-- Technical Specs & Delivery Information -->
         <div class="admin-product-fields" style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:18px">
           <label>
@@ -957,7 +986,12 @@
 
               <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:10px;margin-bottom:12px">
                 <label style="grid-column:1/-1">Size for pattern upload
-                  <select id="pattern-upload-size"><option value="">Choose size</option><% (productForm.available_sizes || []).forEach(size=>{ %><option value="<%= size %>"><%= dualSizes.displaySize(size, productForm) %></option><% }) %></select>
+                  <%
+                    const _dual = typeof dualSizes !== 'undefined' ? dualSizes : { isShirt: () => false, getSizeConfigs: () => [], displaySize: s => s, canonicalizeSizes: s => s || [], SHIRT_DUAL_SIZES: [] };
+                    const _editorSizeConfigs = typeof sizeConfigs !== 'undefined' ? sizeConfigs : _dual.getSizeConfigs(productForm);
+                    const uploadSelectSizes = [...new Set([...(productForm.available_sizes || []), ..._editorSizeConfigs.map(c => c.alpha)])];
+                  %>
+                  <select id="pattern-upload-size"><option value="">Choose size</option><% uploadSelectSizes.forEach(size=>{ %><option value="<%= size %>"><%= _dual.displaySize(size, productForm) %></option><% }) %></select>
                   <small>Save product sizes before uploading. Select another size to upload its separate file. Re-uploading the same format and size replaces that mapping only.</small>
                 </label>
                 <div id="mapped-pattern-files" style="grid-column:1/-1"><% (productForm.mappedFiles || []).forEach(entry=>{ %><div><%= entry.format.toUpperCase() %> / <%= entry.size %> ? <%= (entry.fileType || entry.format).toUpperCase() %> uploaded <%= entry.fileName || '' %></div><% }) %></div>
@@ -1244,6 +1278,60 @@
                 <a class="btn ghost small" href="/admin/products/<%= editingProduct._id %>/digital-files">Secure File Vault</a>
               </div>
             </div>
+
+            <!-- Safe PDF Preview Management -->
+            <div id="pdf-preview-management" style="margin-top:20px;padding:16px;background:#FFF;border:1.5px solid var(--admin-border);border-radius:10px">
+              <div style="font-size:14px;font-weight:700;color:var(--admin-navy);margin-bottom:4px">
+                Customer Safe PDF Preview Management
+              </div>
+              <p style="font-size:12px;color:#64748B;margin:0 0 14px">
+                Generate watermarked, partial image previews directly from uploaded PDFs. Original paid PDFs stay private. Changes remain in Draft until you click Publish Product.
+              </p>
+              <% const _previewMap = typeof pdfPreviews !== 'undefined' ? pdfPreviews : {}; const _previewList = ['soft_copy','physical','measurement','tech_pack','mini_marker','optimized_marker']; %>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px">
+                <% _previewList.forEach(slotKey => { const pInfo = _previewMap[slotKey] || { slot: slotKey, label: slotKey, status: 'unavailable', allowPublicSafeSample: ['measurement','tech_pack'].includes(slotKey) }; %>
+                  <div class="pdf-preview-admin-card" data-preview-slot="<%= slotKey %>" style="background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:8px">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                      <strong style="font-size:13px;color:var(--admin-navy)"><%= pInfo.label %></strong>
+                      <span class="pdf-preview-status-badge" data-status="<%= pInfo.status %>" style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:12px;background:<%= pInfo.status==='generated' ? '#DCFCE7;color:#166534' : pInfo.status==='pending' ? '#FEF3C7;color:#92400E' : pInfo.status==='failed' ? '#FEE2E2;color:#991B1B' : '#E2E8F0;color:#475569' %>">
+                        <%= pInfo.status==='generated' ? 'Preview generated' : pInfo.status==='pending' ? 'PDF uploaded - Preview pending' : pInfo.status==='failed' ? 'Preview failed' : 'Preview unavailable' %>
+                      </span>
+                    </div>
+                    <div class="pdf-preview-thumb-wrap" style="min-height:110px;background:#FFF;border:1px dashed #CBD5E1;border-radius:6px;display:flex;align-items:center;justify-content:center;padding:6px">
+                      <% if (pInfo.status === 'generated') { %>
+                        <img src="/admin/products/<%= editingProduct._id %>/sample-preview/<%= slotKey %>?v=<%= encodeURIComponent(pInfo.updated_at || '') %>" alt="<%= pInfo.label %> preview" style="max-width:100%;max-height:150px;object-fit:contain">
+                      <% } else { %>
+                        <span style="font-size:11.5px;color:#64748B;text-align:center"><%= pInfo.status === 'failed' ? ('Conversion failed: ' + (pInfo.error || 'Invalid PDF')) : pInfo.status === 'pending' ? 'PDF uploaded; click Generate Preview' : 'No preview image generated yet' %></span>
+                      <% } %>
+                    </div>
+                    <div class="pdf-preview-meta" style="font-size:11px;color:#475569">
+                      <% if (pInfo.source_name) { %>Source: <strong><%= pInfo.source_name %></strong> (<%= pInfo.sample_mode === 'public_safe_sample' ? 'Public-safe sample' : 'Protected partial watermark' %>)<% } %>
+                      <% if (pInfo.status === 'failed' && pInfo.error) { %><div style="color:#DC2626">Error: <%= pInfo.error %></div><% } %>
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:6px">
+                      <label class="btn ghost small" style="cursor:pointer;text-align:center;font-size:11.5px">
+                        <span><%= pInfo.status === 'generated' ? 'Replace PDF & Regenerate' : 'Upload PDF for Preview (.pdf)' %></span>
+                        <input type="file" accept=".pdf,application/pdf" class="admin-pdf-preview-input" data-preview-slot="<%= slotKey %>" style="display:none">
+                      </label>
+                      <% if (pInfo.allowPublicSafeSample) { %>
+                        <label style="font-size:11px;color:#334155;display:flex;align-items:center;gap:6px">
+                          <input type="checkbox" class="admin-pdf-public-safe-toggle" data-preview-slot="<%= slotKey %>" <%= pInfo.sample_mode === 'public_safe_sample' ? 'checked' : '' %>>
+                          <span>Separate public-safe sample (allows full sample view; never check for paid file)</span>
+                        </label>
+                      <% } %>
+                      <div style="display:flex;gap:6px;flex-wrap:wrap">
+                        <% if (pInfo.hasSourcePdf) { %>
+                          <button type="button" class="btn ghost small btn-regenerate-pdf-preview" data-preview-slot="<%= slotKey %>" style="font-size:11px">Generate from Uploaded PDF</button>
+                        <% } %>
+                        <button type="button" class="btn ghost small btn-remove-pdf-preview" data-preview-slot="<%= slotKey %>" style="font-size:11px;color:#DC2626">Remove Preview</button>
+                      </div>
+                      <label style="font-size:11px;color:#64748B"><input type="checkbox" name="remove_pdf_preview_<%= slotKey %>" value="on"> Clear this preview on Save/Publish</label>
+                    </div>
+                    <div class="pdf-preview-upload-status" data-preview-slot="<%= slotKey %>" style="font-size:11px;display:none"></div>
+                  </div>
+                <% }); %>
+              </div>
+            </div>
           <% } %>
         </div>
 
@@ -1272,20 +1360,96 @@
         <div class="ref-split-grid">
           <!-- Left Column: Base Pricing & Available Sizes -->
           <div>
-            <div style="margin-bottom:16px">
-              <label style="display:block;font-size:13.5px;font-weight:700;color:var(--admin-navy);margin-bottom:6px">
-                Available Sizes *
-              </label>
+            <div id="admin-size-manager" style="margin-bottom:20px;background:#F8FAFC;border:1px solid var(--admin-border);border-radius:10px;padding:14px">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+                <label style="font-size:14px;font-weight:700;color:var(--admin-navy);margin:0">
+                  Size Management (Product-Specific) *
+                </label>
+                <span style="font-size:11.5px;color:#64748B">Save Draft preserves live customer sizes until Publish Product.</span>
+              </div>
               <%
-                const sizesArr = dualSizes.isShirt(productForm) ? dualSizes.canonicalizeSizes(productForm.available_sizes || [], productForm) : (productForm.available_sizes && productForm.available_sizes.length)
-                  ? productForm.available_sizes
-                  : ['S', 'M', 'L', 'XL', 'XXL'];
+                const _smDual = typeof dualSizes !== 'undefined' ? dualSizes : { isShirt: () => false, getSizeConfigs: () => [], displaySize: s => s, canonicalizeSizes: s => s || [], SHIRT_DUAL_SIZES: [] };
+                const _smConfigs = typeof sizeConfigs !== 'undefined' ? sizeConfigs : _smDual.getSizeConfigs(productForm);
+                const sizesArr = _smDual.isShirt(productForm)
+                  ? _smDual.canonicalizeSizes(productForm.available_sizes || [], productForm)
+                  : (_smConfigs.length ? _smConfigs.filter(c => c.enabled !== false).map(c => c.alpha) : (productForm.available_sizes || []));
               %>
-              <% if (dualSizes.isShirt(productForm)) { %>
-              <div><% dualSizes.SHIRT_DUAL_SIZES.forEach(entry => { %><label style="display:inline-block;margin:6px"><input type="checkbox" class="shirt-size-choice" value="<%= entry.canonical %>" <%= dualSizes.canonicalizeSizes(productForm.available_sizes || [], productForm).includes(entry.canonical) ? 'checked' : '' %> onchange="this.closest('form').querySelector('[name=available_sizes]').value=Array.from(this.closest('form').querySelectorAll('.shirt-size-choice:checked')).map(input=>input.value).join(', ')"><%= entry.display %></label><% }) %></div>
+              <% if (_smDual.isShirt(productForm)) { %>
+              <div style="margin-bottom:10px;padding:8px;background:#FFF;border:1px solid #E2E8F0;border-radius:8px">
+                <div style="font-size:11.5px;font-weight:700;color:#475569;margin-bottom:4px">Quick Toggle Standard Shirt Sizes (XS–7XL):</div>
+                <% _smDual.SHIRT_DUAL_SIZES.forEach(entry => { %><label style="display:inline-block;margin:4px 8px 4px 0;font-size:12.5px"><input type="checkbox" class="shirt-size-choice" value="<%= entry.canonical %>" data-numeric="<%= entry.numeric %>" <%= _smDual.canonicalizeSizes(productForm.available_sizes || [], productForm).includes(entry.canonical) ? 'checked' : '' %>> <%= entry.display %></label><% }) %>
+              </div>
               <% } %>
-              <input name="available_sizes" value="<%= sizesArr.join(', ') %>" placeholder="S, M, L, XL, XXL" style="width:100%;padding:10px 14px;border:1px solid var(--admin-border);border-radius:8px;font-size:13.5px">
-              <small style="color:#64748B;font-size:12px;margin-top:4px;display:block">Graded sizes included in master CAD block.</small>
+
+              <div style="overflow-x:auto;background:#FFF;border:1px solid #CBD5E1;border-radius:8px;margin-bottom:10px">
+                <table id="size-manager-table" style="width:100%;border-collapse:collapse;font-size:12.5px">
+                  <thead>
+                    <tr style="background:#F1F5F9;text-align:left;border-bottom:1px solid #CBD5E1">
+                      <th style="padding:8px">Enabled</th>
+                      <th style="padding:8px">Alpha Label</th>
+                      <th style="padding:8px">Numeric ID</th>
+                      <th style="padding:8px">Aliases</th>
+                      <th style="padding:8px">Order</th>
+                      <th style="padding:8px">Pattern Files</th>
+                      <th style="padding:8px">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="size-manager-tbody">
+                    <% _smConfigs.forEach((cfg, idx) => { %>
+                      <tr class="size-manager-row" data-locked="<%= cfg.locked ? '1' : '0' %>" style="border-bottom:1px solid #E2E8F0">
+                        <td style="padding:6px 8px"><input type="checkbox" class="sm-enabled" <%= cfg.enabled !== false ? 'checked' : '' %>></td>
+                        <td style="padding:6px 8px"><input type="text" class="sm-alpha" value="<%= cfg.alpha %>" maxlength="40" <%= cfg.locked ? 'readonly' : '' %> style="width:72px;padding:4px 6px;border:1px solid #CBD5E1;border-radius:4px;font-weight:700<%= cfg.locked ? ';background:#F1F5F9' : '' %>"></td>
+                        <td style="padding:6px 8px"><input type="text" class="sm-numeric" value="<%= cfg.numeric || '' %>" maxlength="40" placeholder="opt." style="width:68px;padding:4px 6px;border:1px solid #CBD5E1;border-radius:4px"></td>
+                        <td style="padding:6px 8px"><input type="text" class="sm-aliases" value="<%= (cfg.aliases || []).join(', ') %>" maxlength="120" placeholder="e.g. XXL" style="width:88px;padding:4px 6px;border:1px solid #CBD5E1;border-radius:4px"></td>
+                        <td style="padding:6px 8px"><input type="number" class="sm-order" value="<%= Number(cfg.order || (idx + 1)) %>" style="width:54px;padding:4px 6px;border:1px solid #CBD5E1;border-radius:4px"></td>
+                        <td style="padding:6px 8px;font-size:11px;color:#475569"><%= (cfg.formats && cfg.formats.length) ? cfg.formats.join(', ') : 'None uploaded' %></td>
+                        <td style="padding:6px 8px">
+                          <% if (cfg.locked) { %>
+                            <span title="Referenced by existing orders or pattern files" style="font-size:11px;color:#64748B">In use</span>
+                          <% } else { %>
+                            <button type="button" class="btn ghost small sm-remove-btn" style="padding:2px 8px;font-size:11px;color:#DC2626">Remove</button>
+                          <% } %>
+                        </td>
+                      </tr>
+                    <% }); %>
+                  </tbody>
+                </table>
+              </div>
+
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;padding:8px;background:#FFF;border:1px dashed #CBD5E1;border-radius:8px">
+                <strong style="font-size:12px;color:var(--admin-navy)">Add Size:</strong>
+                <input type="text" id="sm-new-alpha" placeholder="Alpha (e.g. 5XL, 32, 4Y)" maxlength="40" style="width:140px;padding:5px 8px;border:1px solid #CBD5E1;border-radius:6px;font-size:12px">
+                <input type="text" id="sm-new-numeric" placeholder="Numeric ID (optional, e.g. 52)" maxlength="40" style="width:150px;padding:5px 8px;border:1px solid #CBD5E1;border-radius:6px;font-size:12px">
+                <input type="text" id="sm-new-aliases" placeholder="Aliases (optional, e.g. XXL)" maxlength="100" style="width:140px;padding:5px 8px;border:1px solid #CBD5E1;border-radius:6px;font-size:12px">
+                <button type="button" id="btn-sm-add-size" class="btn ghost small" style="font-size:12px">+ Add Size</button>
+              </div>
+              <div id="sm-inline-error" style="display:none;color:#DC2626;font-size:12px;margin-bottom:8px"></div>
+
+              <input type="hidden" name="size_configs_json" id="size-configs-json-input" value="">
+              <label style="display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:4px">Enabled Customer Sizes (Comma-separated summary)</label>
+              <input name="available_sizes" value="<%= sizesArr.join(', ') %>" placeholder="e.g. XS, S, M, L or 28, 30, 32" style="width:100%;padding:8px 12px;border:1px solid var(--admin-border);border-radius:8px;font-size:13px">
+
+              <!-- Simple Admin Voice Size Entry Assistant (Optional MVP) -->
+              <details id="voice-size-assistant" style="margin-top:10px;background:#FFF;border:1px solid #CBD5E1;border-radius:8px;padding:10px">
+                <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--admin-navy)">Voice Size Entry (Optional Assistant — Confirm Before Applying)</summary>
+                <p style="font-size:11.5px;color:#64748B;margin:6px 0 8px">
+                  Supports deterministic commands only: "Add size 5XL, numeric 52", "Change XL numeric size to 44", "Disable size 7XL", "Enable size 5XL", "Show available sizes". Never publishes automatically.
+                </p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+                  <button type="button" id="btn-voice-mic" class="btn ghost small" style="font-size:12px">&#127908; Start Microphone</button>
+                  <input type="text" id="voice-command-input" placeholder='Type or speak command (e.g. Add size 5XL, numeric 52)' style="flex:1;min-width:220px;padding:6px 10px;border:1px solid #CBD5E1;border-radius:6px;font-size:12px">
+                  <button type="button" id="btn-voice-parse" class="btn ghost small" style="font-size:12px">Preview Command</button>
+                </div>
+                <div id="voice-status-msg" style="font-size:11.5px;color:#475569;margin-bottom:6px"></div>
+                <div id="voice-confirmation-box" style="display:none;background:#FFFBEB;border:1px solid #FCD34D;border-radius:6px;padding:8px 10px;font-size:12px">
+                  <div><strong>Recognized Transcript:</strong> <span id="voice-transcript-text"></span></div>
+                  <div style="margin:4px 0"><strong>Proposed Draft Change:</strong> <span id="voice-proposed-summary"></span></div>
+                  <div style="display:flex;gap:8px;margin-top:6px">
+                    <button type="button" id="btn-voice-confirm" class="btn primary small" style="font-size:11.5px">Confirm &amp; Apply to Draft</button>
+                    <button type="button" id="btn-voice-cancel" class="btn ghost small" style="font-size:11.5px">Cancel</button>
+                  </div>
+                </div>
+              </details>
             </div>
 
             <div style="margin-bottom:16px">
@@ -1916,6 +2080,9 @@
               statusEl.textContent = 'Uploaded: ' + data.fileName + ' (' + (data.isReplacement ? 'Replaced' : 'Active') + ')';
             }
             if(data.freeBasic) return;
+            if(data.preview && data.preview.slot){
+              updatePdfPreviewCard(data.preview.slot, data.preview.status, data.fileName, data.preview.sample_mode, data.preview.error);
+            }
             if(data.mapped){
               const list=document.getElementById('mapped-pattern-files');
               const key=data.format+'/'+data.size;
@@ -1939,8 +2106,336 @@
       });
     });
 
+    function updatePdfPreviewCard(slot, status, sourceName, sampleMode, errorMsg) {
+      const card = document.querySelector('.pdf-preview-admin-card[data-preview-slot="' + slot + '"]');
+      if (!card) return;
+      const badge = card.querySelector('.pdf-preview-status-badge');
+      const wrap = card.querySelector('.pdf-preview-thumb-wrap');
+      const meta = card.querySelector('.pdf-preview-meta');
+      if (badge) {
+        badge.dataset.status = status;
+        badge.textContent = status === 'generated' ? 'Preview generated' : status === 'pending' ? 'PDF uploaded - Preview pending' : status === 'failed' ? 'Preview failed' : 'Preview unavailable';
+        badge.style.cssText = 'font-size:11px;font-weight:700;padding:2px 8px;border-radius:12px;' + (status === 'generated' ? 'background:#DCFCE7;color:#166534' : status === 'failed' ? 'background:#FEE2E2;color:#991B1B' : status === 'pending' ? 'background:#FEF3C7;color:#92400E' : 'background:#E2E8F0;color:#475569');
+      }
+      if (wrap) {
+        if (status === 'generated') {
+          const img = document.createElement('img');
+          img.src = '/admin/products/' + editingProductId + '/sample-preview/' + slot + '?v=' + Date.now();
+          img.alt = slot + ' preview';
+          img.style.cssText = 'max-width:100%;max-height:150px;object-fit:contain';
+          wrap.replaceChildren(img);
+        } else {
+          const span = document.createElement('span');
+          span.style.cssText = 'font-size:11.5px;color:#64748B;text-align:center';
+          span.textContent = status === 'failed' ? ('Conversion failed: ' + (errorMsg || 'Invalid PDF')) : 'No preview image generated yet';
+          wrap.replaceChildren(span);
+        }
+      }
+      if (meta) {
+        meta.replaceChildren();
+        if (sourceName) {
+          const info = document.createElement('div');
+          info.textContent = 'Source: ' + sourceName + ' (' + (sampleMode === 'public_safe_sample' ? 'Public-safe sample' : 'Protected partial watermark') + ')';
+          meta.appendChild(info);
+        }
+        if (status === 'failed' && errorMsg) {
+          const errDiv = document.createElement('div');
+          errDiv.style.color = '#DC2626';
+          errDiv.textContent = 'Error: ' + errorMsg;
+          meta.appendChild(errDiv);
+        }
+      }
+    }
+
+    document.querySelectorAll('.admin-pdf-preview-input').forEach(input => {
+      input.addEventListener('change', async () => {
+        const file = input.files[0];
+        const slot = input.dataset.previewSlot;
+        if (!file || !slot || !editingProductId) return;
+        const statusEl = document.querySelector('.pdf-preview-upload-status[data-preview-slot="' + slot + '"]');
+        if (file.size > 50 * 1024 * 1024) {
+          if (statusEl) { statusEl.style.display = 'block'; statusEl.style.color = '#DC2626'; statusEl.textContent = 'File exceeds 50 MB PDF limit.'; }
+          input.value = '';
+          return;
+        }
+        if (statusEl) { statusEl.style.display = 'block'; statusEl.style.color = '#0284C7'; statusEl.textContent = 'Generating safe preview from ' + file.name + '...'; }
+        const fd = new FormData();
+        fd.append('file', file);
+        const safeToggle = document.querySelector('.admin-pdf-public-safe-toggle[data-preview-slot="' + slot + '"]');
+        if (safeToggle?.checked) fd.append('public_safe_sample', '1');
+        fd.append('_csrf', document.querySelector('input[name="_csrf"]')?.value || '');
+        try {
+          const r = await fetch('/admin/products/' + editingProductId + '/pdf-preview/' + slot, { method: 'POST', body: fd, headers: { Accept: 'application/json' } });
+          const data = await r.json().catch(() => ({ error: r.status === 413 ? 'File exceeds the 50 MB upload limit.' : 'Preview upload failed (HTTP ' + r.status + ').' }));
+          if (!r.ok || !data.success) {
+            updatePdfPreviewCard(slot, 'failed', file.name, 'partial_watermarked', data.error || 'Preview generation failed.');
+            if (statusEl) { statusEl.style.color = '#DC2626'; statusEl.textContent = 'Failed: ' + (data.error || 'Conversion failed'); }
+            return;
+          }
+          updatePdfPreviewCard(slot, 'generated', data.sourceName, data.sampleMode, '');
+          if (statusEl) { statusEl.style.color = '#059669'; statusEl.textContent = 'Draft preview generated (click Publish Product to make live).'; }
+        } catch (err) {
+          if (statusEl) { statusEl.style.color = '#DC2626'; statusEl.textContent = err.message; }
+        }
+      });
+    });
+
+    document.querySelectorAll('.btn-regenerate-pdf-preview').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const slot = btn.dataset.previewSlot;
+        if (!slot || !editingProductId) return;
+        const statusEl = document.querySelector('.pdf-preview-upload-status[data-preview-slot="' + slot + '"]');
+        if (statusEl) { statusEl.style.display = 'block'; statusEl.style.color = '#0284C7'; statusEl.textContent = 'Generating preview from uploaded PDF...'; }
+        const body = new URLSearchParams({ regenerate: '1', _csrf: document.querySelector('input[name="_csrf"]')?.value || '' });
+        const r = await fetch('/admin/products/' + editingProductId + '/pdf-preview/' + slot, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body });
+        const data = await r.json().catch(() => ({ error: 'Failed to generate preview.' }));
+        if (!r.ok || !data.success) {
+          updatePdfPreviewCard(slot, 'failed', '', 'partial_watermarked', data.error || 'Generation failed.');
+          if (statusEl) { statusEl.style.color = '#DC2626'; statusEl.textContent = 'Failed: ' + (data.error || 'Generation failed'); }
+          return;
+        }
+        updatePdfPreviewCard(slot, 'generated', data.sourceName, data.sampleMode, '');
+        if (statusEl) { statusEl.style.color = '#059669'; statusEl.textContent = 'Draft preview generated (click Publish Product to make live).'; }
+      });
+    });
+
+    document.querySelectorAll('.btn-remove-pdf-preview').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const slot = btn.dataset.previewSlot;
+        if (!slot || !editingProductId) return;
+        const body = new URLSearchParams({ _csrf: document.querySelector('input[name="_csrf"]')?.value || '' });
+        const r = await fetch('/admin/products/' + editingProductId + '/pdf-preview/' + slot + '/delete', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body });
+        if (r.ok) {
+          updatePdfPreviewCard(slot, 'unavailable', '', 'partial_watermarked', '');
+          const statusEl = document.querySelector('.pdf-preview-upload-status[data-preview-slot="' + slot + '"]');
+          if (statusEl) { statusEl.style.display = 'block'; statusEl.style.color = '#475569'; statusEl.textContent = 'Preview cleared in draft (click Publish Product to apply).'; }
+        }
+      });
+    });
+
     attachDeleteListeners();
 
+  })();
+  </script>
+  <script src="/js/admin-voice-size.js"></script>
+  <script>
+  (() => {
+    const tbody = document.getElementById('size-manager-tbody');
+    const jsonInput = document.getElementById('size-configs-json-input');
+    const availInput = document.querySelector('input[name="available_sizes"]');
+    const errEl = document.getElementById('sm-inline-error');
+    if (!tbody || !jsonInput || !availInput) return;
+
+    function readRows() {
+      return Array.from(tbody.querySelectorAll('tr.size-manager-row')).map((tr, idx) => {
+        const alpha = tr.querySelector('.sm-alpha')?.value.trim() || '';
+        const numeric = tr.querySelector('.sm-numeric')?.value.trim() || '';
+        const aliases = (tr.querySelector('.sm-aliases')?.value || '').split(',').map(s => s.trim()).filter(Boolean);
+        const order = Number(tr.querySelector('.sm-order')?.value || (idx + 1));
+        const enabled = Boolean(tr.querySelector('.sm-enabled')?.checked);
+        return { alpha, numeric, aliases, order, enabled };
+      }).filter(r => r.alpha);
+    }
+
+    function syncOutputs(fromTable = true) {
+      const rows = readRows().sort((a, b) => a.order - b.order);
+      if (rows.length > 0 || fromTable) {
+        jsonInput.value = JSON.stringify(rows);
+        if (fromTable) {
+          availInput.value = rows.filter(r => r.enabled).map(r => r.alpha).join(', ');
+        }
+      }
+      const enabledSet = new Set(rows.filter(r => r.enabled).map(r => r.alpha.toLowerCase()));
+      document.querySelectorAll('.shirt-size-choice').forEach(cb => {
+        cb.checked = enabledSet.has(cb.value.toLowerCase());
+      });
+    }
+
+    function addSizeRow({ alpha, numeric = '', aliases = [], enabled = true }) {
+      const tr = document.createElement('tr');
+      tr.className = 'size-manager-row';
+      tr.dataset.locked = '0';
+      tr.style.borderBottom = '1px solid #E2E8F0';
+      const nextOrder = tbody.querySelectorAll('tr.size-manager-row').length + 1;
+      tr.innerHTML =
+        '<td style="padding:6px 8px"><input type="checkbox" class="sm-enabled"></td>' +
+        '<td style="padding:6px 8px"><input type="text" class="sm-alpha" maxlength="40" style="width:72px;padding:4px 6px;border:1px solid #CBD5E1;border-radius:4px;font-weight:700"></td>' +
+        '<td style="padding:6px 8px"><input type="text" class="sm-numeric" maxlength="40" placeholder="opt." style="width:68px;padding:4px 6px;border:1px solid #CBD5E1;border-radius:4px"></td>' +
+        '<td style="padding:6px 8px"><input type="text" class="sm-aliases" maxlength="120" placeholder="e.g. XXL" style="width:88px;padding:4px 6px;border:1px solid #CBD5E1;border-radius:4px"></td>' +
+        '<td style="padding:6px 8px"><input type="number" class="sm-order" style="width:54px;padding:4px 6px;border:1px solid #CBD5E1;border-radius:4px"></td>' +
+        '<td style="padding:6px 8px;font-size:11px;color:#475569">None uploaded</td>' +
+        '<td style="padding:6px 8px"><button type="button" class="btn ghost small sm-remove-btn" style="padding:2px 8px;font-size:11px;color:#DC2626">Remove</button></td>';
+      tr.querySelector('.sm-enabled').checked = enabled;
+      tr.querySelector('.sm-alpha').value = alpha;
+      tr.querySelector('.sm-numeric').value = numeric;
+      tr.querySelector('.sm-aliases').value = Array.isArray(aliases) ? aliases.join(', ') : String(aliases || '');
+      tr.querySelector('.sm-order').value = String(nextOrder);
+      tbody.appendChild(tr);
+      syncOutputs(true);
+      return tr;
+    }
+
+    tbody.addEventListener('input', () => syncOutputs(true));
+    tbody.addEventListener('change', () => syncOutputs(true));
+    tbody.addEventListener('click', e => {
+      const btn = e.target.closest('.sm-remove-btn');
+      if (!btn) return;
+      const tr = btn.closest('tr.size-manager-row');
+      if (tr && tr.dataset.locked !== '1') {
+        tr.remove();
+        syncOutputs(true);
+      }
+    });
+
+    document.querySelectorAll('.shirt-size-choice').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const alpha = cb.value;
+        const numeric = cb.dataset.numeric || '';
+        const existing = Array.from(tbody.querySelectorAll('tr.size-manager-row')).find(tr =>
+          (tr.querySelector('.sm-alpha')?.value || '').trim().toLowerCase() === alpha.toLowerCase()
+        );
+        if (existing) {
+          existing.querySelector('.sm-enabled').checked = cb.checked;
+        } else if (cb.checked) {
+          addSizeRow({ alpha, numeric, aliases: alpha === '2XL' ? ['XXL'] : [], enabled: true });
+        }
+        syncOutputs(true);
+      });
+    });
+
+    document.getElementById('btn-sm-add-size')?.addEventListener('click', () => {
+      const alpha = document.getElementById('sm-new-alpha')?.value.trim() || '';
+      const numeric = document.getElementById('sm-new-numeric')?.value.trim() || '';
+      const aliasesRaw = document.getElementById('sm-new-aliases')?.value.trim() || '';
+      if (!alpha) {
+        if (errEl) { errEl.style.display = 'block'; errEl.textContent = 'Enter a size label before adding.'; }
+        return;
+      }
+      const exists = readRows().some(r => r.alpha.toLowerCase() === alpha.toLowerCase());
+      if (exists) {
+        if (errEl) { errEl.style.display = 'block'; errEl.textContent = 'Size "' + alpha + '" already exists.'; }
+        return;
+      }
+      if (errEl) errEl.style.display = 'none';
+      addSizeRow({ alpha, numeric, aliases: aliasesRaw ? aliasesRaw.split(',').map(s => s.trim()).filter(Boolean) : [], enabled: true });
+      document.getElementById('sm-new-alpha').value = '';
+      document.getElementById('sm-new-numeric').value = '';
+      document.getElementById('sm-new-aliases').value = '';
+    });
+
+    // Sync initial loaded table cleanly without overwriting explicit available_sizes if empty
+    if (tbody.querySelectorAll('tr.size-manager-row').length > 0) {
+      syncOutputs(false);
+    }
+
+    // Voice Assistant UI wiring (requires explicit confirmation before draft edit)
+    let pendingVoiceCmd = null;
+    const voiceInput = document.getElementById('voice-command-input');
+    const voiceStatus = document.getElementById('voice-status-msg');
+    const voiceBox = document.getElementById('voice-confirmation-box');
+    const voiceTranscriptEl = document.getElementById('voice-transcript-text');
+    const voiceSummaryEl = document.getElementById('voice-proposed-summary');
+
+    function previewVoiceText(text) {
+      if (!window.AEPVoiceSize) return;
+      const parsed = window.AEPVoiceSize.parseVoiceCommand(text);
+      if (!parsed.recognized) {
+        pendingVoiceCmd = null;
+        if (voiceBox) voiceBox.style.display = 'none';
+        if (voiceStatus) { voiceStatus.style.color = '#DC2626'; voiceStatus.textContent = parsed.error; }
+        return;
+      }
+      pendingVoiceCmd = parsed;
+      if (voiceStatus) { voiceStatus.style.color = '#0369A1'; voiceStatus.textContent = 'Command parsed. Review and confirm below before modifying draft.'; }
+      if (voiceTranscriptEl) voiceTranscriptEl.textContent = parsed.transcript;
+      if (voiceSummaryEl) voiceSummaryEl.textContent = parsed.summary;
+      if (voiceBox) voiceBox.style.display = 'block';
+    }
+
+    document.getElementById('btn-voice-parse')?.addEventListener('click', () => {
+      previewVoiceText(voiceInput?.value || '');
+    });
+
+    document.getElementById('btn-voice-mic')?.addEventListener('click', () => {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        if (voiceStatus) { voiceStatus.style.color = '#B45309'; voiceStatus.textContent = 'Browser speech recognition is unavailable here. Type your command in the box and click Preview Command.'; }
+        return;
+      }
+      const rec = new SpeechRec();
+      rec.lang = 'en-IN';
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      if (voiceStatus) { voiceStatus.style.color = '#0369A1'; voiceStatus.textContent = 'Listening for size command (microphone permission required)...'; }
+      rec.onresult = event => {
+        const text = event.results?.[0]?.[0]?.transcript || '';
+        if (voiceInput) voiceInput.value = text;
+        previewVoiceText(text);
+      };
+      rec.onerror = event => {
+        if (voiceStatus) { voiceStatus.style.color = '#DC2626'; voiceStatus.textContent = 'Microphone / speech error: ' + (event.error || 'permission denied') + '. Use manual entry as fallback.'; }
+      };
+      rec.start();
+    });
+
+    document.getElementById('btn-voice-cancel')?.addEventListener('click', () => {
+      pendingVoiceCmd = null;
+      if (voiceBox) voiceBox.style.display = 'none';
+      if (voiceStatus) { voiceStatus.style.color = '#475569'; voiceStatus.textContent = 'Voice command cancelled. No changes applied.'; }
+    });
+
+    document.getElementById('btn-voice-confirm')?.addEventListener('click', () => {
+      if (!pendingVoiceCmd) return;
+      const cmd = pendingVoiceCmd;
+      const findRow = alpha => Array.from(tbody.querySelectorAll('tr.size-manager-row')).find(tr =>
+        (tr.querySelector('.sm-alpha')?.value || '').trim().toLowerCase() === alpha.toLowerCase()
+      );
+      if (cmd.action === 'list') {
+        const list = readRows().map(r => `${r.alpha}${r.numeric ? ' (' + r.numeric + ')' : ''}${r.enabled ? '' : ' [disabled]'}`).join(', ');
+        if (voiceStatus) { voiceStatus.style.color = '#166534'; voiceStatus.textContent = 'Configured sizes: ' + (list || 'None'); }
+      } else if (cmd.action === 'add') {
+        const row = findRow(cmd.alpha);
+        if (row) {
+          row.querySelector('.sm-enabled').checked = true;
+          if (cmd.numeric) row.querySelector('.sm-numeric').value = cmd.numeric;
+          syncOutputs(true);
+        } else {
+          addSizeRow({ alpha: cmd.alpha, numeric: cmd.numeric || '', enabled: true });
+        }
+        if (voiceStatus) { voiceStatus.style.color = '#166534'; voiceStatus.textContent = 'Applied to draft table. Click Save Draft or Publish Product to save.'; }
+      } else if (cmd.action === 'update_numeric') {
+        const row = findRow(cmd.alpha);
+        if (!row) {
+          if (voiceStatus) { voiceStatus.style.color = '#DC2626'; voiceStatus.textContent = 'Size "' + cmd.alpha + '" was not found in the table.'; }
+        } else {
+          row.querySelector('.sm-numeric').value = cmd.numeric;
+          syncOutputs(true);
+          if (voiceStatus) { voiceStatus.style.color = '#166534'; voiceStatus.textContent = 'Updated numeric ID in draft table. Click Save Draft or Publish Product to save.'; }
+        }
+      } else if (cmd.action === 'disable' || cmd.action === 'enable') {
+        const row = findRow(cmd.alpha);
+        if (!row) {
+          if (voiceStatus) { voiceStatus.style.color = '#DC2626'; voiceStatus.textContent = 'Size "' + cmd.alpha + '" was not found in the table.'; }
+        } else {
+          row.querySelector('.sm-enabled').checked = cmd.action === 'enable';
+          syncOutputs(true);
+          if (voiceStatus) { voiceStatus.style.color = '#166534'; voiceStatus.textContent = 'Updated size status in draft table. Click Save Draft or Publish Product to save.'; }
+        }
+      } else if (cmd.action === 'remove') {
+        const row = findRow(cmd.alpha);
+        if (!row) {
+          if (voiceStatus) { voiceStatus.style.color = '#DC2626'; voiceStatus.textContent = 'Size "' + cmd.alpha + '" was not found.'; }
+        } else if (row.dataset.locked === '1') {
+          if (voiceStatus) { voiceStatus.style.color = '#DC2626'; voiceStatus.textContent = 'Size "' + cmd.alpha + '" is locked by existing orders/files. Disable it instead.'; }
+        } else {
+          row.remove();
+          syncOutputs(true);
+          if (voiceStatus) { voiceStatus.style.color = '#166534'; voiceStatus.textContent = 'Removed size from draft table. Click Save Draft or Publish Product to save.'; }
+        }
+      }
+      pendingVoiceCmd = null;
+      if (voiceBox) voiceBox.style.display = 'none';
+    });
   })();
   </script>
 </body>

@@ -1,6 +1,16 @@
+const enquiry = require('../services/enquiryProtection');
 // Bounded per-process IP limiter supplements form CSRF, consent and session limits.
 const buckets=new Map();
 module.exports=(req,res,next)=>{
+  res.locals.enquiryTurnstile = require('../services/enquiryTurnstile').publicConfiguration();
+  if (req.method === 'POST' && enquiry.protectedPath(req.path)) {
+    return (async () => {
+      req.enquiryIp = enquiry.clientIp(req);
+      await enquiry.limit('ip', enquiry.ipBucket(req.enquiryIp), 10, 600000);
+      enquiry.validateInput(req.body);
+      next();
+    })().catch(error => enquiry.reject(req, res, error));
+  }
   if(req.method!=='POST' || !/^\/(enquiries|classes\/enquiry|pattern-updates|books\/notify|consulting\/[^/]+\/access)\/?$/.test(req.path))return next();
   const now=Date.now();
   for(const [key,value] of buckets)if(value.until<=now)buckets.delete(key);

@@ -48,12 +48,14 @@ const contact=recipient || '';
   }
   if(type==='product_order'){
     const money=formatINRText;
+    const dual = require('./dualSizeService');
+    const formatSizes = (sizes, item) => (sizes || []).map(s => (item.size_labels && item.size_labels[s]) || dual.displaySize(s, item)).join(', ');
     const detail=row.items.map(item=>[
       item.product_name || 'Pattern',
-      'Digital sizes: '+((item.selected_sizes || []).join(', ') || 'As ordered'),
+      'Digital sizes: '+(formatSizes(item.selected_sizes, item) || 'As ordered'),
       'Digital quantity: '+Number(item.quantity ?? 1),
       'Digital formats: '+([...(item.selected_formats || []).map(f=>f.toUpperCase()),...(item.selected_files || []).map(f=>f.file_type || f.file_name)].join(', ') || (Number(item.quantity ?? 1)>0?'Base pattern':'None')),
-      'Physical sizes: '+((item.physical_sizes || []).join(', ') || 'As ordered'),
+      'Physical sizes: '+(formatSizes(item.physical_sizes, item) || 'As ordered'),
       'Physical Pattern quantity: '+Number(item.physical_quantity || 0),
       'Trial Sample quantity: '+Number(item.trial_quantity || 0),
       'Add-ons: '+((item.selected_addons || []).map(a=>a.name+' ('+money(a.price)+')').join(', ') || 'None'),

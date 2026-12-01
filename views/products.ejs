@@ -1014,7 +1014,7 @@
 
               <div class="pattern-meta-tags">
                 <% if (p.available_sizes && p.available_sizes.length) { %>
-                  <span class="pattern-pill">Sizes: <%= p.available_sizes.join(', ') %></span>
+                  <span class="pattern-pill">Sizes: <%= typeof dualSizes !== 'undefined' ? p.available_sizes.map(s => dualSizes.displaySize(s, p)).join(', ') : p.available_sizes.join(', ') %></span>
                 <% } %>
                 <% if (p.digital_formats) { %>
                   <span class="pattern-pill pattern-pill--gold"><%= p.digital_formats %></span>

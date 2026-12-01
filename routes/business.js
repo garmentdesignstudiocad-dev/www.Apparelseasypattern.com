@@ -96,6 +96,9 @@ router.post('/enquiries', asyncRoute(async (req, res, next) => {
     if (wantsJson) return res.status(429).json({ success: false, error: 'Please wait 30 seconds before sending another enquiry.' });
     return res.status(429).send('Please wait 30 seconds before sending another enquiry.');
   }
+  let protectionClaim;
+  try { protectionClaim = await require('../services/enquiryProtection').accept(req, data); }
+  catch (error) { return require('../services/enquiryProtection').reject(req, res, error); }
   try {
     const signup_key = crypto.createHash('sha256').update(JSON.stringify(data)).digest('hex');
     const notification_jobs = data.interest === 'Online Classes' ? [{key:'created',event:'created',status:'Enquiry received'}] : [];
@@ -107,6 +110,7 @@ router.post('/enquiries', asyncRoute(async (req, res, next) => {
     } catch (error) {
       if (error.code !== 11000) throw error;
     }
+    if (!inserted) return require('../services/enquiryProtection').reject(req, res, require('../services/enquiryTurnstile').failure(429, 'This enquiry has already been received.'));
     // Online Classes keeps its existing notification workflow. New general enquiries use one owner email.
     if (inserted && data.interest !== 'Online Classes') {
       try {
@@ -118,6 +122,7 @@ router.post('/enquiries', asyncRoute(async (req, res, next) => {
       }
     }
   } catch (error) {
+    await require('../services/enquiryProtection').release(protectionClaim);
     if (wantsJson) return res.status(500).json({ success: false, error: 'Internal server error while saving enquiry.' });
     return next(error);
   }

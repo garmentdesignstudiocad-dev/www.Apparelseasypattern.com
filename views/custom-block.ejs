@@ -229,7 +229,7 @@
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <input type="hidden" name="interest" value="Fit Blocks">
         <input type="hidden" name="source" value="/custom-block">
-        <label hidden aria-hidden="true">Leave blank<input name="website" tabindex="-1" autocomplete="off"></label>
+        <%- include('partials/enquiry-protection') %>
 
         <div class="cb-form-grid">
           <!-- Full Name -->
@@ -442,6 +442,8 @@
       } catch (err) {
         showAlert(err.message || 'An error occurred while submitting your request.');
       } finally {
+        const widget = form.querySelector('.cf-turnstile');
+        if (widget && window.turnstile) window.turnstile.reset(widget);
         submitBtn.disabled = false;
         submitBtn.innerHTML = originalText;
       }

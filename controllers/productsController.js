@@ -264,7 +264,7 @@ async function productDetails(req, res, next) {
     for (const size of product.available_sizes || []) {
       if (await require('../services/freePatternService').findBasicPatternAsset(product, size)) freeAvailableSizes.push(size);
     }
-    files = files.filter(file => file.upload_slot !== 'basic_pattern_pdf');
+    files = files.filter(file => !['basic_pattern_pdf', 'physical_pdf', 'optimized_marker_pdf', 'soft_copy_preview_pdf', 'measurement_sample_pdf', 'techpack_sample_pdf'].includes(file.upload_slot));
     const purchaseAvailability = await require('../services/digitalDeliveryService').purchaseAvailability(product, files);
     files = purchaseAvailability.files;
     delete product.digital_file;

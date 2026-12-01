@@ -13,6 +13,7 @@ const ProductFileSchema = new Schema({
     'measurement_pdf','measurement_csv','measurement_zip',
     'basic_measurement_pdf','basic_measurement_csv','basic_measurement_zip',
     'marker_pdf','marker_zip',
+    'physical_pdf','optimized_marker_pdf','soft_copy_preview_pdf','measurement_sample_pdf','techpack_sample_pdf',
   ],default:undefined},
   free_basic_approved: { type: Boolean, default: false },
   free_basic_size: { type: String, default: '' },

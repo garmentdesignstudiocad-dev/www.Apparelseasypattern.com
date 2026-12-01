@@ -261,9 +261,9 @@ async function run() {
     // Check Image 4 for Tech Pack
     assert.match(prodHtml, /tech_pack\.jpg/, 'Image 4 (tech_pack.jpg) is present in Tech Pack section');
 
-    // Check Images 5 & 6 are NOT displayed in option cards
-    assert.ok(!prodHtml.includes('img5_pattern_hard.jpg'), 'Image 5 is absent from option display');
-    assert.ok(!prodHtml.includes('img6_mini_marker.jpg'), 'Image 6 is absent from option display');
+    // Check Images 5 & 6 appear in Physical Hard Copy and Mini Marker sections
+    assert.match(prodHtml, /img5_pattern_hard\.jpg/, 'Image 5 (img5_pattern_hard.jpg) is present in Physical Hard Copy section');
+    assert.match(prodHtml, /img6_mini_marker\.jpg/, 'Image 6 (img6_mini_marker.jpg) is present in Mini Marker section');
 
     // Check Image 7 for Trial Fit Sample
     assert.match(prodHtml, /trial_fit_sample\.jpg/, 'Image 7 (trial_fit_sample.jpg) is present in Trial Fit Sample section');

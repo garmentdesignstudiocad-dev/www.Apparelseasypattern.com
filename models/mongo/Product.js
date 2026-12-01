@@ -2,12 +2,18 @@ const { Schema, model } = require('mongoose');
 
 const ProductSchema = new Schema({
   option_images: { type: Schema.Types.Mixed, default: undefined },
+  pdf_previews: { type: Schema.Types.Mixed, default: undefined },
   editor_draft: { type: Schema.Types.Mixed, select: false },
   editor_documents: { type: [Schema.Types.Mixed], default: undefined, select: false },
   name: { type: String, required: true },
   slug: { type: String, required: true, unique: true },
   import_source_key: { type: String, default: undefined },
   description: String,
+  detailed_description: { type: String, maxlength: 8000, default: '' },
+  fit_characteristics: { type: String, maxlength: 4000, default: '' },
+  key_features: { type: String, maxlength: 4000, default: '' },
+  suitable_uses: { type: String, maxlength: 4000, default: '' },
+  construction_details: { type: String, maxlength: 4000, default: '' },
   category: {type:String,trim:true,maxlength:80,default:''},
   department: {type:String,trim:true,maxlength:40,default:''},
   kids_subcategory: {type:String,trim:true,maxlength:40,default:''},
@@ -17,6 +23,16 @@ const ProductSchema = new Schema({
   status: {type:String,enum:['active','draft','coming_soon'],default:'active'},
   featured: {type:Boolean,default:false},
   available_sizes: {type:[String],default:[]},
+  size_configs: {
+    type: [new Schema({
+      alpha: { type: String, required: true, trim: true, maxlength: 40 },
+      numeric: { type: String, trim: true, maxlength: 40, default: '' },
+      aliases: { type: [String], default: [] },
+      order: { type: Number, default: 0 },
+      enabled: { type: Boolean, default: true }
+    }, { _id: false })],
+    default: undefined
+  },
   size_prices: {type:[new Schema({size:String,price:{type:Number,min:0,max:1000000}},{_id:false})],default:[]},
   pattern_options: {type:new Schema({printable:Boolean,physical:Boolean,trial:Boolean},{_id:false}),default:undefined},
   printable_dimensions: {type:String,maxlength:500,default:''},

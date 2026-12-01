@@ -23,7 +23,8 @@ async function uploadSizeFile(productId,format,size,originalName,bytes,mime='') 
   if(!product)fail('Product not found.');
   if(!['dxf','hpgl','plt','pdf'].includes(format))fail('Choose a supported pattern format.');
   const ext=require('./digitalUploadValidation').validate(originalName,bytes,format,mime,30*1024*1024);
-  const savedSize = (product.available_sizes || []).find(value => dual.isSizeMatch(value, size, format, product));
+  const allProductSizes = [...new Set([...(product.available_sizes || []), ...(product.size_configs || []).map(s => s.alpha)])];
+  const savedSize = allProductSizes.find(value => dual.isSizeMatch(value, size, format, product));
   if(!savedSize)fail('Choose a saved product size. Save size changes first.');
   size = dual.canonicalSize(size, product);
   const replacedSizes = [...new Set([size, ...(product.digital_file_map || []).filter(entry => matchesSize(entry, size, product)).map(entry => entry.size)])];
@@ -31,7 +32,7 @@ async function uploadSizeFile(productId,format,size,originalName,bytes,mime='') 
   const directory=await privateRoot(),name=crypto.randomBytes(24).toString('hex')+ext;
   await fs.writeFile(path.join(directory,name),bytes,{flag:'wx',mode:0o600});
   try {
-    const result=await Product.updateOne({_id:productId,available_sizes:savedSize},[{$set:{digital_file_map:{$concatArrays:[{$filter:{input:{$ifNull:['$digital_file_map',[]]},as:'entry',cond:{$not:[{$and:[{$eq:['$$entry.format',{$literal:format}]},{$in:['$$entry.size',{$literal:replacedSizes}]}]}]}}},{$literal:[{format,size,file:name,original_name:originalName}]}]}}}]);
+    const result=await Product.updateOne({_id:productId,$or:[{available_sizes:savedSize},{'size_configs.alpha':savedSize}]},[{$set:{digital_file_map:{$concatArrays:[{$filter:{input:{$ifNull:['$digital_file_map',[]]},as:'entry',cond:{$not:[{$and:[{$eq:['$$entry.format',{$literal:format}]},{$in:['$$entry.size',{$literal:replacedSizes}]}]}]}}},{$literal:[{format,size,file:name,original_name:originalName}]}]}}}]);
     if(!result.matchedCount)fail('Product sizes changed. Reload the editor.');
   } catch(error) {await fs.unlink(path.join(directory,name)).catch(()=>{});throw error;}
   return {success:true,mapped:true,format,size,fileName:originalName,fileType:ext.slice(1)};

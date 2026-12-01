@@ -64,7 +64,7 @@ async function run(){
   for(const [url,body] of [['/books/notify',{email:'notify@example.test'}],['/pattern-updates',{name:'Test Subscriber',email:'updates@example.test',whatsapp:'9876543210'}]]){
    assert.equal((await request(url,{...body,consent:'on',_csrf:'bad'})).status,403);
    const page=await request(url,null,url);assert.equal((await request(url,{...body,consent:'on',_csrf:token(page)},url)).status,200);
-   const page2=await request(url,null,'duplicate'+url);assert.equal((await request(url,{...body,consent:'on',_csrf:token(page2)},'duplicate'+url)).status,200);
+   const page2=await request(url,null,'duplicate'+url);assert.equal((await request(url,{...body,consent:'on',_csrf:token(page2)},'duplicate'+url)).status,429);
    assert.equal(await Lead.countDocuments({email:body.email}),1);
   }
   response=await request('/classes/enquiry');assert.equal(response.status,200);assert(!response.text.includes('syllabus'));assert(!response.text.includes('class-price'));

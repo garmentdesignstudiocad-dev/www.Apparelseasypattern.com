@@ -95,6 +95,9 @@ const settings=new (require('../models/mongo/PaidAccessSettings'))().toObject();
 access.getSettings=async()=>settings;
 access.getConsultingServices=async()=>({find:()=>query([])});
 async function run() {
+  const {MongoMemoryServer}=require('mongodb-memory-server');
+  const protectionMongo=await MongoMemoryServer.create({binary:{version:'7.0.14'}});
+  await mongoose.connect(protectionMongo.getUri());
   console.log('[DEBUG] testBusiness run() started');
   const priorPatternFilesDir=process.env.PATTERN_FILES_DIR;
   const bookFilesDir=fs.mkdtempSync(path.join(os.tmpdir(),'business-book-files-'));
@@ -222,6 +225,6 @@ async function run() {
     for(const url of ['/checkout','/checkout/razorpay-callback','/checkout/payment-method/proceed','/checkout/delivery-charge']) assert.ok(paymentRoutes.includes(url));
     console.log(`PASS: JS syntax, ${compiled} EJS templates, public pages, SEO, private content, admin login/access, lead and corporate submission, validation, CSRF, search/filter/status/CSV, content create/edit/visibility, populated cart/checkout and Razorpay route preservation.`);
     console.log('Persistence is simulated; no live records or payments created.');
-  } finally { notifications.safeFlush=priorSafeFlush;settings.books=paidAccessSettings;if(priorPatternFilesDir===undefined)delete process.env.PATTERN_FILES_DIR;else process.env.PATTERN_FILES_DIR=priorPatternFilesDir;if(bookFilesDir.startsWith(path.join(os.tmpdir(),'business-book-files-')))fs.rmSync(bookFilesDir,{recursive:true,force:true});if (server?.closeAllConnections) server.closeAllConnections(); await new Promise(resolve=>server.close(resolve)); if(require.cache[require.resolve('../config/db')]) await require('../config/db').db.destroy(); if(mongoose.connection.readyState===1) await mongoose.disconnect(); }
+  } finally { notifications.safeFlush=priorSafeFlush;settings.books=paidAccessSettings;if(priorPatternFilesDir===undefined)delete process.env.PATTERN_FILES_DIR;else process.env.PATTERN_FILES_DIR=priorPatternFilesDir;if(bookFilesDir.startsWith(path.join(os.tmpdir(),'business-book-files-')))fs.rmSync(bookFilesDir,{recursive:true,force:true});if (server?.closeAllConnections) server.closeAllConnections(); await new Promise(resolve=>server.close(resolve)); if(require.cache[require.resolve('../config/db')]) await require('../config/db').db.destroy(); if(mongoose.connection.readyState===1) await mongoose.disconnect(); await protectionMongo.stop(); }
 }
 run().then(() => process.exit(0)).catch(error => { console.error(error); process.exit(1); });

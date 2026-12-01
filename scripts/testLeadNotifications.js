@@ -4,7 +4,7 @@ const mongoose=require('mongoose');
 async function run(){
  const mongo=await MongoMemoryServer.create({binary:{version:'7.0.14'}});let server;
  try{
-  Object.assign(process.env,{MONGODB_URI:mongo.getUri(),NODE_ENV:'development',NOTIFICATIONS_WORKER_ENABLED:'false',RAZORPAY_KEY_ID:'',RAZORPAY_KEY_SECRET:'',LEAD_NOTIFICATION_TO:'garmentdesignstudiocad@gmail.com',ADMIN_NOTIFICATION_EMAIL:'garmentdesignstudiocad@gmail.com',SESSION_SECRET:'isolated-lead-tests',ADMIN_USERNAME:'lead-test',ADMIN_PASSWORD:'lead-test-password',SMTP_HOST:'',SMTP_PORT:'',SMTP_SECURE:'',SMTP_USER:'',SMTP_PASS:'',SMTP_FROM:'',GMAIL_USER:'',GMAIL_APP_PASSWORD:'',EMAIL_HOST:'',EMAIL_PASSWORD:'',WHATSAPP_ACCESS_TOKEN:'',DB_HOST:'127.0.0.1',DB_PORT:'1'});
+  Object.assign(process.env,{MONGODB_URI:mongo.getUri(),NODE_ENV:'development',ENQUIRY_TRUSTED_PROXIES:'loopback',NOTIFICATIONS_WORKER_ENABLED:'false',RAZORPAY_KEY_ID:'',RAZORPAY_KEY_SECRET:'',LEAD_NOTIFICATION_TO:'garmentdesignstudiocad@gmail.com',ADMIN_NOTIFICATION_EMAIL:'garmentdesignstudiocad@gmail.com',SESSION_SECRET:'isolated-lead-tests',ADMIN_USERNAME:'lead-test',ADMIN_PASSWORD:'lead-test-password',SMTP_HOST:'',SMTP_PORT:'',SMTP_SECURE:'',SMTP_USER:'',SMTP_PASS:'',SMTP_FROM:'',GMAIL_USER:'',GMAIL_APP_PASSWORD:'',EMAIL_HOST:'',EMAIL_PASSWORD:'',WHATSAPP_ACCESS_TOKEN:'',DB_HOST:'127.0.0.1',DB_PORT:'1'});
   await mongoose.connect(mongo.getUri());
   assert.match(mongoose.connection.host,/127.0.0.1/);
   const Lead=require('../models/mongo/Lead'),Log=require('../models/mongo/NotificationLog');await Lead.init();await Log.init();
@@ -22,7 +22,7 @@ async function run(){
   assert.equal(await Lead.countDocuments(),1);assert.equal(await Log.countDocuments({event:'admin_lead_enquiry',status:'queued'}),1,'durably saved lead is immediately queued');
   // A new session repeating the same payload still cannot create another lead/email.
   cookie='';html=await (await request('/contact')).text();data._csrf=html.match(/name="_csrf" value="([^"]+)"/)[1];
-  assert.equal((await request('/enquiries',data)).status,303);assert.equal(await Lead.countDocuments(),1);
+  assert.equal((await request('/enquiries',data)).status,429);assert.equal(await Lead.countDocuments(),1);
   await Promise.all([leadService.reconcile(),leadService.reconcile()]);assert.equal(await Log.countDocuments({event:leadService.event}),1);
   let log=await Log.findOne({event:leadService.event});
   const dispatch=notifications.createDispatcher({email:send});
@@ -107,9 +107,9 @@ async function run(){
     do{workerLog=await Log.findOne({reference_id:workerLead._id,event:leadService.event});if(workerLog?.status==='sent')break;await new Promise(resolve=>setTimeout(resolve,10));}while(Date.now()<deadline);
     assert.equal(workerLog?.status,'sent','startWorker immediately reconciles and dispatches queued leads');
   }finally{stopWorker?.();nodemailer.createTransport=originalTransport;if(originalWorkerFlag===undefined)delete process.env.NOTIFICATIONS_WORKER_ENABLED;else process.env.NOTIFICATIONS_WORKER_ENABLED=originalWorkerFlag;}
-  const protection=require('../middleware/leadProtection');let limited=0;
-  for(let i=0;i<11;i++)protection({method:'POST',path:'/enquiries',ip:'isolated-rate-test',body:{}},{set(){},status(code){limited=code;return this;},send(){}},()=>{});
-  assert.equal(limited,429);
+  const protection=require('../services/enquiryProtection');
+  for(let i=0;i<10;i++)await protection.limit('ip','isolated-rate-test',10,600000);
+  await assert.rejects(protection.limit('ip','isolated-rate-test',10,600000),error=>error.status===429);
   // Separate simulated clients preserve the real per-IP/session protections.
   app.set('trust proxy','loopback');let client=0;
   async function freshContact(){
@@ -141,7 +141,7 @@ async function run(){
       assert.equal(owner.destination,process.env.LEAD_NOTIFICATION_TO);assert.ok(owner.message.includes('Enquiry Type: '+interest));
       assert.equal((await request('/enquiries',payload)).status,429,'same-session throttling remains');
       payload._csrf=(await freshContact()).token;
-      assert.equal((await request('/enquiries',payload)).status,303);
+      assert.equal((await request('/enquiries',payload)).status,429);
       await leadService.reconcile();await notifications.safeFlush('course_enquiry',row._id);
       assert.equal(await Lead.countDocuments(),before+1,'duplicate does not create another lead');
       assert.equal(await Log.countDocuments({reference_id:row._id,event:leadService.event}),1);
@@ -319,7 +319,7 @@ async function run(){
     const queued=await Log.findOne({reference_id:saved._id,event:leadService.event});assert.ok(queued);assert.equal(queued.status,'queued');
     await Promise.all([dispatch(queued._id),dispatch(queued._id)]);assert.equal(sent.length,sentBefore+1);assert.ok(sent.at(-1).text.includes(saved.message));assert.equal(sent.at(-1).replyTo,payload.email);
     await f.submit();assert.equal(f.calls(),1,'Identical successful submission is not resent');
-    const retry=(await freshContact()).token;assert.equal((await request('/enquiries',{...payload,_csrf:retry})).status,303);assert.equal(await Lead.countDocuments(),beforeCount+1);assert.equal(await Log.countDocuments({reference_id:saved._id,event:leadService.event}),1);
+    const retry=(await freshContact()).token;assert.equal((await request('/enquiries',{...payload,_csrf:retry})).status,429);assert.equal(await Lead.countDocuments(),beforeCount+1);assert.equal(await Log.countDocuments({reference_id:saved._id,event:leadService.event}),1);
   }
   for(const [measurements,notes]of [['Chest 101.25 cm; waist 87.50 cm',''],['','Match checks at centre front.'],['Chest 101.25 cm','Match stripes at shoulder.'],['','']]){
     const f=await markerFixture();f.soft[0].checked=false;

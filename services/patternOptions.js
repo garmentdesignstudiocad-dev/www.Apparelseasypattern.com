@@ -7,7 +7,7 @@ function availability(product) {
 function printable(item) { return item.printable_selected !== false; }
 function validate(product, files, item) {
   const dual = require('./dualSizeService');
-  if (dual.isShirt(product)) {
+  if (dual.hasExplicitConfigs(product) || dual.isShirt(product)) {
     for (const key of ['selected_sizes', 'physical_sizes']) if (Array.isArray(item[key])) item[key] = dual.canonicalizeSizes(item[key], product);
     if (item.trial_sizes) {
       const canonical = {};
@@ -68,11 +68,22 @@ function parse(body) {
   if(category && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(category))throw new Error('Use a category slug such as shirts or womens-dresses.');
   const status=text('status');if(!['active','draft','coming_soon'].includes(status))throw new Error('Choose a product status.');
   const dual = require('./dualSizeService');
-  const available_sizes=dual.canonicalizeSizes((text('available_sizes',500)).split(',').map(s=>s.trim()).filter(Boolean), body);
-  if(available_sizes.some(s=>!/^[a-zA-Z0-9 ._-]{1,40}$/.test(s)))throw new Error('Check available sizes.');
-  const size_prices=text('size_prices',3000).split(/\r?\n/).filter(Boolean).map(line=>{const [size,value,...rest]=line.split('=');const price=Number(value);if(rest.length || !available_sizes.includes(dual.canonicalSize(size,body)) || !value?.trim() || !Number.isFinite(price) || price<0 || price>1000000)throw new Error('Use one configured size=price per line.');return {size:dual.canonicalSize(size,body),price};});
+  let size_configs;
+  let available_sizes;
+  let allConfiguredSizes;
+  if (body.size_configs_json !== undefined && String(body.size_configs_json).trim() !== '') {
+    const parsed = dual.parseSizeConfigs(body.size_configs_json);
+    size_configs = parsed.size_configs;
+    available_sizes = parsed.available_sizes;
+    allConfiguredSizes = size_configs.map(s => s.alpha);
+  } else {
+    available_sizes = dual.canonicalizeSizes((text('available_sizes',500)).split(',').map(s=>s.trim()).filter(Boolean), body);
+    if(available_sizes.some(s=>!/^[a-zA-Z0-9 ._/-]{1,40}$/.test(s)))throw new Error('Check available sizes.');
+    allConfiguredSizes = available_sizes;
+  }
+  const size_prices=text('size_prices',3000).split(/\r?\n/).filter(Boolean).map(line=>{const [size,value,...rest]=line.split('=');const price=Number(value);const canon = dual.canonicalSize(size, size_configs ? { ...body, size_configs } : body); if(rest.length || !allConfiguredSizes.includes(canon) || !value?.trim() || !Number.isFinite(price) || price<0 || price>1000000)throw new Error('Use one configured size=price per line.');return {size:canon,price};});
   if(new Set(size_prices.map(s=>s.size)).size!==size_prices.length)throw new Error('Use each size price once.');
   const media={};for(const key of ['sample_image_url','video_url']){media[key]=text(key,2048);if(media[key] && !require('../config/appearance').safeUrl(media[key]))throw new Error('Use an HTTP(S) media URL.');}
-  return {category,status,available_sizes,size_prices,...media,featured:body.featured==='on',printable_dimensions:text('printable_dimensions',500),pattern_options:{printable:body.printable_enabled==='on',physical:body.physical_enabled==='on',trial:body.trial_enabled==='on'}};
+  return {category,status,available_sizes,...(size_configs !== undefined ? { size_configs } : {}),size_prices,...media,featured:body.featured==='on',printable_dimensions:text('printable_dimensions',500),pattern_options:{printable:body.printable_enabled==='on',physical:body.physical_enabled==='on',trial:body.trial_enabled==='on'}};
 }
 module.exports={sizes,publicFilter,availability,printable,validate,physicalUnit,parse};

@@ -1,3 +1,4 @@
+const { formatINRText } = require('./currency');
 // Explicit upload slots take precedence over legacy descriptive filenames.
 function isMarker(file) {
   return file.upload_slot ? /^marker(?:_|$)/.test(file.upload_slot) : /marker|fabric/i.test(file.file_name || '') || /marker/i.test(file.file_type || '');
@@ -21,7 +22,7 @@ function enquiry(product, body) {
     const [label,field]=services[key],price=Number(product[field]);
     if(!Number.isFinite(price) || price<=0)throw new Error(label+' price is unavailable.');
     total+=Math.round(price*100);
-    rows.push(label+': INR '+price.toFixed(2));
+    rows.push(label+': '+formatINRText(price));
     for(const [dimension,min] of specs[key] || []) {
       const value=Number(dimensions?.[key]?.[dimension]);
       if(!Number.isFinite(value) || value<min || value>10000)throw new Error('Enter valid '+key+' '+dimension+' in cm.');
@@ -33,7 +34,7 @@ function enquiry(product, body) {
     if(typeof body[key]!=='string' || body[key].length>2000 || /[<>\u0000]/.test(body[key]))throw new Error('Check marker notes and measurements.');
     if(body[key].trim())rows.push((key==='marker_notes'?'Custom marker specifications / notes: ':'Custom measurements (cm): ')+body[key].trim());
   }
-  return 'Product: '+product.name+'\n'+rows.join('\n')+'\nEnquiry service total: INR '+(total/100).toFixed(2)+' (not charged at checkout; studio confirmation required).';
+  return 'Product: '+product.name+'\n'+rows.join('\n')+'\nEnquiry service total: '+formatINRText(total/100)+' (not charged at checkout; studio confirmation required).';
 }
 function filePrice(product,files,file) {
   return isMarker(file) ? (files.find(isMarker)===file ? Number(product.mini_marker_price) : 0) : Number(file.file_price || 0);

@@ -265,12 +265,7 @@ function productSetup(product, files = []) {
   };
 }
 
-function formatCurrency(value) {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-  }).format(Number(value || 0));
-}
+const { formatCurrency } = require('../services/currency');
 
 function buildRedirectUrl(basePath, message, type = 'success') {
   const safeMessage = encodeURIComponent(message);
@@ -602,9 +597,17 @@ router.get('/products/:id/edit', adminAuth, async (req, res) => {
     if (!product) {
       return res.redirect('/admin/products');
     }
+    const hasDraftTechPackPrice = product.editor_draft?.tech_pack_price !== undefined;
     Object.assign(product, product.editor_draft || {});
     delete product.editor_draft;
     const productFiles = await ProductFile.find({ product_id: product._id }).sort({ createdAt: -1 }).select('+digital_file').lean();
+    // ProductFile is the published selling-price source used by cart and checkout.
+    if (!hasDraftTechPackPrice) {
+      const techFile = productFiles.find(file => file.upload_slot === 'techpack_pdf' && file.active)
+        || productFiles.find(file => /^(?:techpack)(?:_|$)/.test(file.upload_slot || '') && file.active)
+        || productFiles.find(file => file.purpose === 'tech_pack' && file.active);
+      if (techFile) product.tech_pack_price = techFile.file_price;
+    }
     product.mappedFiles=(product.digital_file_map || []).map(({format,size,file,original_name})=>({format,size,fileType:path.extname(file).slice(1),fileName:original_name || ''}));
     product.mappedFileSizes=product.mappedFiles.map(file=>file.size);
     delete product.digital_file_map;
@@ -657,6 +660,10 @@ router.post('/products/:id/edit', adminAuth, async (req, res) => {
       }
     }
 
+    const hasTechPackPrice = req.body.tech_pack_price !== undefined && String(req.body.tech_pack_price).trim() !== '';
+    const publishTechPackPrice = hasTechPackPrice || product.editor_draft?.tech_pack_price !== undefined;
+    if (!hasTechPackPrice) productForm.tech_pack_price = product.editor_draft?.tech_pack_price ?? product.tech_pack_price;
+
     const adminAction = String(req.body.admin_action || '');
     if (adminAction === 'save') {
       productForm.active = product.active;
@@ -688,6 +695,7 @@ router.post('/products/:id/edit', adminAuth, async (req, res) => {
     }
     const mediaBase = { ...product.toObject(), ...(product.editor_draft || {}) };
     const candidate = { ...productForm, ...collectMediaUpdate(mediaBase, req.body, req.files) };
+    if (!publishTechPackPrice) delete candidate.tech_pack_price;
     if (adminAction !== 'activate' && adminAction !== 'deactivate') {
       const validation = new Product({ ...product.toObject(), ...candidate });
       await validation.validate();
@@ -696,7 +704,7 @@ router.post('/products/:id/edit', adminAuth, async (req, res) => {
       Object.assign(product, candidate);
       product.editor_draft = undefined;
       await product.validate();
-      if (adminAction === 'activate') await require('../services/productDocumentDraft').publish(product);
+      if (adminAction === 'activate') await require('../services/productDocumentDraft').publish(product, { syncTechPackPrice: publishTechPackPrice });
     }
     await publishProductMedia(req);
     await product.save();

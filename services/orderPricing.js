@@ -22,7 +22,7 @@ function itemPrice(product, files, addons, item) {
   const physicalChosen = (Array.isArray(item.physical_sizes) && item.physical_sizes.length) ? item.physical_sizes : chosen;
   const physicalQty = Number(item.physical_quantity ?? (Array.isArray(item.physical_sizes) ? item.physical_sizes.length : 0));
   const physical = physicalQty > 0 && physicalChosen.length && product.size_prices?.length
-    ? Math.round(physicalChosen.reduce((sum,size)=>sum+paise(product.size_prices.find(row=>row.size===size)?.price ?? product.physical_price),0) * physicalQty / physicalChosen.length)
+    ? Math.round(physicalChosen.reduce((sum,size)=>sum+paise(product.size_prices.find(row=>require('./dualSizeService').isSizeMatch(row.size,size,'',product))?.price ?? product.physical_price),0) * physicalQty / physicalChosen.length)
     : physicalQty * paise(product.physical_price);
   const trial = Number(item.trial_quantity || 0) * paise(product.trial_price);
   return {digital:(digital*quantity + addon*Math.max(1,quantity))/100, addons:addon*Math.max(1,quantity)/100, physical:physical/100, trial:trial/100,

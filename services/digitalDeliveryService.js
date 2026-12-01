@@ -1,5 +1,7 @@
 const crypto=require('crypto'),path=require('path'),fs=require('fs/promises');
 const Order=require('../models/mongo/Order');
+const dual = require('./dualSizeService');
+const matchesSize = (entry, size, product) => dual.isSizeMatch(entry.size, size, entry.format, product);
 const physical=order=>order.items.some(item=>item.physical_quantity>0 || item.trial_quantity>0);
 function root(){const dir=path.resolve(process.env.PATTERN_FILES_DIR || path.join(__dirname,'../private/patterns'));const publicDir=path.resolve(__dirname,'../public');if(dir===publicDir || dir.startsWith(publicDir+path.sep))throw new Error('Pattern files must be outside public.');return dir;}
 async function privateRoot(){
@@ -16,17 +18,20 @@ async function filePath(file){
 // changes the current mapping; already-issued orders retain their file version.
 async function uploadSizeFile(productId,format,size,originalName,bytes,mime='') {
   const Product=require('../models/mongo/Product');
-  const product=await Product.findById(productId).lean();
+  const product=await Product.findById(productId).select('+digital_file_map').lean();
   const fail=message=>{throw Object.assign(new Error(message),{status:400});};
   if(!product)fail('Product not found.');
   if(!['dxf','hpgl','plt','pdf'].includes(format))fail('Choose a supported pattern format.');
   const ext=require('./digitalUploadValidation').validate(originalName,bytes,format,mime,30*1024*1024);
-  if(!product.available_sizes?.includes(size))fail('Choose a saved product size. Save size changes first.');
+  const savedSize = (product.available_sizes || []).find(value => dual.isSizeMatch(value, size, format, product));
+  if(!savedSize)fail('Choose a saved product size. Save size changes first.');
+  size = dual.canonicalSize(size, product);
+  const replacedSizes = [...new Set([size, ...(product.digital_file_map || []).filter(entry => matchesSize(entry, size, product)).map(entry => entry.size)])];
   await fs.mkdir(root(),{recursive:true});
   const directory=await privateRoot(),name=crypto.randomBytes(24).toString('hex')+ext;
   await fs.writeFile(path.join(directory,name),bytes,{flag:'wx',mode:0o600});
   try {
-    const result=await Product.updateOne({_id:productId,available_sizes:size},[{$set:{digital_file_map:{$concatArrays:[{$filter:{input:{$ifNull:['$digital_file_map',[]]},as:'entry',cond:{$not:[{$and:[{$eq:['$$entry.format',{$literal:format}]},{$eq:['$$entry.size',{$literal:size}]}]}]}}},{$literal:[{format,size,file:name,original_name:originalName}]}]}}}]);
+    const result=await Product.updateOne({_id:productId,available_sizes:savedSize},[{$set:{digital_file_map:{$concatArrays:[{$filter:{input:{$ifNull:['$digital_file_map',[]]},as:'entry',cond:{$not:[{$and:[{$eq:['$$entry.format',{$literal:format}]},{$in:['$$entry.size',{$literal:replacedSizes}]}]}]}}},{$literal:[{format,size,file:name,original_name:originalName}]}]}}}]);
     if(!result.matchedCount)fail('Product sizes changed. Reload the editor.');
   } catch(error) {await fs.unlink(path.join(directory,name)).catch(()=>{});throw error;}
   return {success:true,mapped:true,format,size,fileName:originalName,fileType:ext.slice(1)};
@@ -40,11 +45,11 @@ async function validateSelection(product,selectedFiles,item) {
       const formats=Array.isArray(item.selected_formats)?item.selected_formats:[];
       if(!formats.length || formats.some(format=>!['dxf','hpgl','plt','pdf'].includes(format)))return unavailable;
       for(const size of new Set(sizes)){
-        const sizeMatches=(product.digital_file_map || []).filter(entry=>formats.includes(entry.format) && entry.size===size);
-        if(!sizeMatches.length)return unavailable;
+        const sizeMatches=(product.digital_file_map || []).filter(entry=>formats.includes(entry.format) && matchesSize(entry,size,product));
+        if(!sizeMatches.length || formats.some(format => sizeMatches.filter(entry=>entry.format===format).length > 1))return unavailable;
       }
       for(const format of new Set(formats)){
-        const formatMatches=(product.digital_file_map || []).filter(entry=>entry.format===format && sizes.includes(entry.size));
+        const formatMatches=(product.digital_file_map || []).filter(entry=>entry.format===format && sizes.some(size=>matchesSize(entry,size,product)));
         if(!formatMatches.length)return unavailable;
         for(const entry of formatMatches){
           if(!['.'+format,'.zip'].includes(path.extname(entry.file).toLowerCase()) || !await filePath(entry.file))return unavailable;
@@ -67,7 +72,7 @@ async function availableBundleFormats(product, selectedSizes) {
   for (const format of ['dxf', 'hpgl', 'plt', 'pdf']) {
     let hasFormat = false;
     for (const size of selectedSizes) {
-      const match = (product.digital_file_map || []).filter(entry => entry.format === format && entry.size === size);
+      const match = (product.digital_file_map || []).filter(entry => entry.format === format && matchesSize(entry,size,product));
       if (match.length === 1 && ['.' + format, '.zip'].includes(path.extname(match[0].file).toLowerCase())) {
         hasFormat = true;
         break;
@@ -76,7 +81,8 @@ async function availableBundleFormats(product, selectedSizes) {
     if (hasFormat) {
       let filesOk = true;
       for (const size of selectedSizes) {
-        const matches = (product.digital_file_map || []).filter(entry => entry.format === format && entry.size === size);
+        const matches = (product.digital_file_map || []).filter(entry => entry.format === format && matchesSize(entry,size,product));
+        if (matches.length > 1 || matches.some(entry => !['.' + format, '.zip'].includes(path.extname(entry.file).toLowerCase()))) { filesOk = false; break; }
         for (const m of matches) {
           if (!await filePath(m.file)) { filesOk = false; break; }
         }
@@ -93,7 +99,7 @@ async function purchaseAvailability(product, files) {
   const formats = {};
   for (const format of ['dxf','hpgl','plt','pdf']) {
     formats[format] = [];
-    for (const size of product.available_sizes || []) {
+    for (const size of dual.canonicalizeSizes(product.available_sizes || [], product)) {
       if (!await validateSelection(product, [], {quantity:1, selected_formats:[format], selected_sizes:[size]})) formats[format].push(size);
     }
   }
@@ -119,11 +125,12 @@ async function ensure(id){
     const product=await require('../models/mongo/Product').findById(item.product_id).select('+digital_file +digital_file_map').lean();
     const files=[];
     if(item.printable_selected!==false && item.selected_sizes?.length){
+      if (!product || await validateSelection(product, [], item)) return null;
       for(const size of [...new Set(item.selected_sizes)]){
         const sizeFormats = await availableBundleFormats(product, [size]);
         const formatsToDeliver = item.selected_formats?.length ? item.selected_formats.filter(f => sizeFormats.includes(f)) : sizeFormats;
         for(const format of formatsToDeliver){
-          const match=(product?.digital_file_map || []).filter(entry=>entry.format===format && entry.size===size);
+          const match=(product?.digital_file_map || []).filter(entry=>entry.format===format && matchesSize(entry,size,product));
           if(match.length===1 && ['.'+format,'.zip'].includes(path.extname(match[0].file).toLowerCase())){
             files.push({name:match[0].original_name || product.name+' - '+format.toUpperCase()+' - '+size,file:match[0].file});
           }

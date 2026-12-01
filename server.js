@@ -10,6 +10,7 @@ if(!paymentStatus.configured)console.warn('Razorpay unavailable: configure '+pay
 if(process.env.NODE_ENV==='production' && !process.env.SESSION_SECRET) throw new Error('SESSION_SECRET must be configured in production.');
 
 const app = express();
+app.locals.dualSizes = require('./services/dualSizeService');
 app.locals.adminNavigation = require('./config/adminNavigation');
 app.locals.jsonLd = require('./services/seoService').jsonLd;
 Object.assign(app.locals, require('./config/features').helpers());

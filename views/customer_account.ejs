@@ -437,10 +437,11 @@
                 <div class="order-summary-box">
                   <div class="order-amount-paid">
                     <span>Amount Paid</span>
-                    <strong>INR <%= (order.payment_status === 'paid' && order.payment_verified_at ? order.grand_total : 0).toFixed(2) %></strong>
+                    <strong>INR <%= (order.payment_status === 'paid' && order.payment_verified_at ? order.grand_total : 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) %></strong>
                   </div>
 
-                  <% if (order.items.some(function(item) { return item.physical_quantity > 0 || item.trial_quantity > 0; })) { %>
+                  <% const _dualSizes = typeof dualSizes !== 'undefined' ? dualSizes : { displaySize: s => s }; (order.items || []).forEach(sizeItem => { %><p><%= sizeItem.product_name %>: <%= [...new Set([...(sizeItem.selected_sizes || []), ...(sizeItem.physical_sizes || []), ...Object.keys(sizeItem.trial_sizes || {})])].map(size => _dualSizes.displaySize(size, {product_type:sizeItem.product_type, category:sizeItem.category, name:sizeItem.product_name})).join(', ') %></p><% }) %>
+        <% if (order.items.some(function(item) { return item.physical_quantity > 0 || item.trial_quantity > 0; })) { %>
                     <div class="order-courier-box">
                       <div><strong>Delivery address:</strong> <%= [order.shipping_address, order.shipping_city, order.shipping_state, order.delivery_pincode].filter(Boolean).join(', ') %></div>
                       <div><strong>Dispatch Hub:</strong> <%= order.dispatch_location || 'Pending Manual Assignment' %></div>

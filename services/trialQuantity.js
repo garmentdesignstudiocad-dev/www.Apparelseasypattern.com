@@ -11,13 +11,14 @@ function validateItems(items) {
       : (Array.isArray(item.physical_sizes) && item.physical_sizes.length ? item.physical_sizes : (Array.isArray(item.selected_sizes) ? item.selected_sizes : []));
     if (Array.isArray(sizes) && sizes.length) {
       if (sizes.some(s => typeof s !== 'string' || !s.trim())) return message;
-      const normalized = sizes.map(s => s.trim().toLowerCase());
+      const normalize = s => require('./dualSizeService').canonicalSize(s, item).trim().toLowerCase();
+      const normalized = sizes.map(normalize);
       if (new Set(normalized).size !== sizes.length) return message;
 
       if (item.trial_sizes && typeof item.trial_sizes === 'object') {
         let sum = 0;
         for (const size of normalized) {
-          const originalKey = Object.keys(item.trial_sizes).find(k => k.trim().toLowerCase() === size);
+          const originalKey = Object.keys(item.trial_sizes).find(k => normalize(k) === size);
           const qty = Number(originalKey ? item.trial_sizes[originalKey] : 0);
           if (!Number.isInteger(qty) || qty < 1 || qty > 2) return message;
           sum += qty;

@@ -57,7 +57,7 @@ function fixture(failures=[]){
     '../models/mongo/Order':{find:()=>query([],'embedded jobs (product_order)')},
     '../models/mongo/Webinar':{find:()=>({select:()=>({lean:async()=>{hit('reminders');return [];}})})},
     '../models/mongo/WebinarRegistration':{},
-    './siteSettingsService':{getSiteSettings:async()=>({})},'./safeLog':logger.module.exports
+    './siteSettingsService':{getSiteSettings:async()=>({})},'./safeLog':logger.module.exports,'./currency':require('../services/currency')
   };
   const context={module:{exports:{}},require(name){
     if(!Object.hasOwn(stubs,name))throw new Error('Blocked dependency: '+name);

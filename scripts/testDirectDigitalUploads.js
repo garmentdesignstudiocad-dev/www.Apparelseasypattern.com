@@ -87,7 +87,7 @@ test('multipart upload, private storage, replacement and authorized download',as
     assert.equal(filter.payment_status,'paid');assert.equal(filter.order_status.$ne,'cancelled');assert.equal(filter.payment_verified_at.$ne,null);
     return lean(order && order.download_token===filter.download_token && order.payment_status==='paid' && order.payment_verified_at && order.order_status!=='cancelled' && order.download_expires_at>filter.download_expires_at.$gt?order:null);
   },async updateOne(filter,update){Object.assign(order,update.$set);}};
-  const delivery=load('services/digitalDeliveryService.js',{'crypto':crypto,'path':path,'fs/promises':fsp,'../models/mongo/Order':Order,'../models/mongo/Product':Product,'../models/mongo/ProductFile':ProductFile,'./digitalUploadValidation':{validate}}, {process:{env:{PATTERN_FILES_DIR:storage}}});
+  const delivery=load('services/digitalDeliveryService.js',{'./dualSizeService':require('../services/dualSizeService'),'crypto':crypto,'path':path,'fs/promises':fsp,'../models/mongo/Order':Order,'../models/mongo/Product':Product,'../models/mongo/ProductFile':ProductFile,'./digitalUploadValidation':{validate}}, {process:{env:{PATTERN_FILES_DIR:storage}}});
   const router=express.Router();
   const source=fs.readFileSync(path.join(root,'routes/admin.js'),'utf8');
   const block=source.slice(source.indexOf('// Direct pattern file upload endpoint'),source.indexOf("router.post('/products/:productId/direct-file/:fileId/delete'"));

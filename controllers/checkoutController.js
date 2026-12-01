@@ -88,6 +88,8 @@ async function getCheckoutPage(
       ? req.session.cart
       : [];
 
+  await require('../services/refreshTechPackCart')(cart);
+
   const trialLimitError = require('../services/trialQuantity').validateItems(cart);
   if (trialLimitError) return res.status(400).send(trialLimitError);
   res.render(
@@ -842,6 +844,9 @@ async function postCheckout(
 
       orderItems.push({
         product_name: product.name,
+        product_type: product.product_type,
+        category: product.category,
+        trial_sizes: item.trial_sizes,
         printable_selected: item.printable_selected !== false,
         selected_formats: orderItemFormats,
         selected_sizes: item.selected_sizes || [],
@@ -911,6 +916,8 @@ async function postCheckout(
     =======================================================
     */
 
+    const canonicalTrialError = require('../services/trialQuantity').validateItems(orderItems);
+    if (canonicalTrialError) return res.status(400).json({error:canonicalTrialError});
     const productSubtotal =
       subtotal +
       physical_total +

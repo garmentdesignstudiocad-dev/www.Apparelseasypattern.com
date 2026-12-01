@@ -270,7 +270,7 @@ async function run() {
       continue;
     }
     assert.equal(added.status, 200, mode + ' cart');
-    assert.match((await request('/cart', undefined, who)).html, /S, M/, mode + ' sizes persist');
+    assert.match((await request('/cart', undefined, who)).html, mode === 'physical' ? /S, M/ : /S \(39\), M \(40\)/, mode + ' sizes persist');
     if (physical) {
       assert.equal((await request('/checkout', checkout, who)).status, 400, 'Physical needs address');
       checkout.shipping = {address: '12 Fixture Road', city: 'Bengaluru', state: 'Karnataka', pincode: '560001'};
@@ -551,7 +551,7 @@ async function run() {
   // Verify database snapshot of independent physical_sizes
   const item7 = order7.items && order7.items[0];
   assert.ok(item7, 'Order must contain order item');
-  assert.deepEqual(item7.physical_sizes, ['XL', 'XXL'], 'OrderItem must snapshot independent physical_sizes');
+  assert.deepEqual(item7.physical_sizes, ['XL', '2XL'], 'OrderItem must snapshot canonicalized independent physical_sizes');
   assert.deepEqual(item7.selected_sizes, ['S', 'M', 'L'], 'OrderItem must snapshot selected_sizes');
   console.log('   PASS TEST 7: Digital [S, M, L] and Physical [XL, XXL] snapshotted independently');
 
@@ -651,8 +651,8 @@ async function run() {
   assert.equal(cartAddRes.status, 200);
 
   const cartView = await request('/cart', undefined, cust11);
-  assert.match(cartView.html, /S, M/, 'Cart view must display digital selected sizes');
-  assert.match(cartView.html, /L, XL/, 'Cart view must display physical selected sizes');
+  assert.match(cartView.html, /S \(39\), M \(40\)/, 'Cart view must display digital selected dual sizes');
+  assert.match(cartView.html, /L \(42\), XL \(44\)/, 'Cart view must display physical selected dual sizes');
   console.log('   PASS TEST 11: Multi-size and independent physical selections preserved in cart and checkout');
 
   // ------------------------------------------------------------------------

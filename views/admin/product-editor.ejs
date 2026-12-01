@@ -837,7 +837,7 @@
         <section id="option-illustrations"><h2>Product Option Illustrations</h2>
           <p>JPG, PNG or WebP, up to 10 MB each. Save Draft preserves live images; Publish applies changes. Removal clears only this slot and keeps the original asset.</p>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px">
-          <% const optionImages = optionIllustrations.resolve(productForm); optionIllustrations.slots.forEach(([key,label]) => { %>
+          <% const _optionIllustrations = typeof optionIllustrations !== 'undefined' ? optionIllustrations : { resolve: () => ({}), slots: [] }; const optionImages = _optionIllustrations.resolve(productForm); _optionIllustrations.slots.forEach(([key,label]) => { %>
             <div><h3><%= label %></h3>
               <% if (optionImages[key]) { %><img src="<%= optionImages[key] %>" alt="<%= label %> saved image" style="width:100%;height:150px;object-fit:contain"><p>Currently saved image</p><% } else { %><p>No illustration configured.</p><% } %>
               <label>Upload / Replace<input type="file" name="option_image_<%= key %>" accept="image/jpeg,image/png,image/webp"></label>
@@ -957,7 +957,7 @@
 
               <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:10px;margin-bottom:12px">
                 <label style="grid-column:1/-1">Size for pattern upload
-                  <select id="pattern-upload-size"><option value="">Choose size</option><% (productForm.available_sizes || []).forEach(size=>{ %><option value="<%= size %>"><%= size %></option><% }) %></select>
+                  <select id="pattern-upload-size"><option value="">Choose size</option><% (productForm.available_sizes || []).forEach(size=>{ %><option value="<%= size %>"><%= dualSizes.displaySize(size, productForm) %></option><% }) %></select>
                   <small>Save product sizes before uploading. Select another size to upload its separate file. Re-uploading the same format and size replaces that mapping only.</small>
                 </label>
                 <div id="mapped-pattern-files" style="grid-column:1/-1"><% (productForm.mappedFiles || []).forEach(entry=>{ %><div><%= entry.format.toUpperCase() %> / <%= entry.size %> ? <%= (entry.fileType || entry.format).toUpperCase() %> uploaded <%= entry.fileName || '' %></div><% }) %></div>
@@ -1277,10 +1277,13 @@
                 Available Sizes *
               </label>
               <%
-                const sizesArr = (productForm.available_sizes && productForm.available_sizes.length)
+                const sizesArr = dualSizes.isShirt(productForm) ? dualSizes.canonicalizeSizes(productForm.available_sizes || [], productForm) : (productForm.available_sizes && productForm.available_sizes.length)
                   ? productForm.available_sizes
                   : ['S', 'M', 'L', 'XL', 'XXL'];
               %>
+              <% if (dualSizes.isShirt(productForm)) { %>
+              <div><% dualSizes.SHIRT_DUAL_SIZES.forEach(entry => { %><label style="display:inline-block;margin:6px"><input type="checkbox" class="shirt-size-choice" value="<%= entry.canonical %>" <%= dualSizes.canonicalizeSizes(productForm.available_sizes || [], productForm).includes(entry.canonical) ? 'checked' : '' %> onchange="this.closest('form').querySelector('[name=available_sizes]').value=Array.from(this.closest('form').querySelectorAll('.shirt-size-choice:checked')).map(input=>input.value).join(', ')"><%= entry.display %></label><% }) %></div>
+              <% } %>
               <input name="available_sizes" value="<%= sizesArr.join(', ') %>" placeholder="S, M, L, XL, XXL" style="width:100%;padding:10px 14px;border:1px solid var(--admin-border);border-radius:8px;font-size:13.5px">
               <small style="color:#64748B;font-size:12px;margin-top:4px;display:block">Graded sizes included in master CAD block.</small>
             </div>

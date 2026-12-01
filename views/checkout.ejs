@@ -553,7 +553,8 @@
                 </div>
 
                 <div class="order-meta">
-                  Sizes: <%= (item.selected_sizes || []).join(', ') || 'As ordered' %> &middot; Digital qty: <%= item.quantity ?? 1 %>
+                  <% const _dualSizes = typeof dualSizes !== 'undefined' ? dualSizes : { displaySize: s => s }; %>
+                  Sizes: <%= [...new Set([...(item.selected_sizes || []), ...(item.physical_sizes || []), ...Object.keys(item.trial_sizes || {})])].map(size => _dualSizes.displaySize(size, {product_type:item.product_type, category:item.category, name: item.name || item.product_name})).join(', ') || 'As ordered' %> &middot; Digital qty: <%= item.quantity ?? 1 %>
                   <% if (item.selected_files && item.selected_files.length) { %>
                     <br>Digital / Files:
                     <%= item.selected_files.map(function(f) {
@@ -766,6 +767,7 @@
               selected_files: item.selected_files || [],
               selected_addons: item.selected_addons || [],
               physical_quantity: item.physical_quantity || 0,
+              trial_sizes: item.trial_sizes || null,
               trial_quantity: item.trial_quantity || 0
             };
           });

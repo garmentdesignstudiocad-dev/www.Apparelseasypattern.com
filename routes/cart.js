@@ -23,7 +23,7 @@ function ensureCart(req) {
 
 router.get('/cart', async (req, res, next) => {
   try {
-  const cart = ensureCart(req);
+  const cart = await require('../services/refreshTechPackCart')(ensureCart(req));
 
   res.render('cart', {
     title: 'Cart',
@@ -149,6 +149,8 @@ router.post('/cart/add', async (req, res) => {
 
       name:
         product.name,
+      product_type: product.product_type,
+      category: product.category,
       selected_formats: req.body.printable_selected !== false && Array.isArray(req.body.selected_sizes) && req.body.selected_sizes.length
         ? (await require('../services/digitalDeliveryService').availableBundleFormats(product, req.body.selected_sizes)).length > 0
           ? await require('../services/digitalDeliveryService').availableBundleFormats(product, req.body.selected_sizes)

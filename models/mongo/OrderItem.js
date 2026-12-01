@@ -2,6 +2,9 @@ const { Schema, model } = require('mongoose');
 
 const OrderItemSchema = new Schema({
   printable_selected: {type:Boolean,default:true},
+  product_type: String,
+  category: String,
+  trial_sizes: {type: Object},
   product_name: String,
   selected_formats: {type:[String],default:[]},
   selected_sizes: {type:[String],default:[]},

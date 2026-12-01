@@ -216,6 +216,7 @@
           </p>
         <% } %>
 
+        <% const _dualSizes = typeof dualSizes !== 'undefined' ? dualSizes : { displaySize: s => s }; (order.items || []).forEach(sizeItem => { %><p><%= sizeItem.product_name %>: <%= [...new Set([...(sizeItem.selected_sizes || []), ...(sizeItem.physical_sizes || []), ...Object.keys(sizeItem.trial_sizes || {})])].map(size => _dualSizes.displaySize(size, {product_type:sizeItem.product_type, category:sizeItem.category, name:sizeItem.product_name})).join(', ') %></p><% }) %>
         <% if (order.items && order.items.some(function(item){ return Number(item.quantity ?? 1) > 0; })) { %>
           <p style="font-size:13px;color:var(--slate-600);margin:14px 0;">
             Digital master CAD and PDF pattern files are linked directly in your <a href="/account/orders" style="color:var(--gold-500);font-weight:700">Account Orders</a>.

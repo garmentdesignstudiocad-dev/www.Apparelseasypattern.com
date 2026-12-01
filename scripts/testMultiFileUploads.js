@@ -101,7 +101,7 @@ test('companion upload route stores PDF independently without overwriting primar
     adminAuth:require('../middleware/adminAuth'),
     logError:()=>{},
     require(name){
-      if(name==='../services/digitalDeliveryService')return load('services/digitalDeliveryService.js',{'crypto':crypto,'path':path,'fs/promises':fsp,'../models/mongo/Order':{findById:()=>({select(){return this;},lean:async()=>null})},'../models/mongo/Product':Product,'../models/mongo/ProductFile':ProductFile,'./digitalUploadValidation':uploadValidation},{process:{env:{PATTERN_FILES_DIR:storage}}});
+      if(name==='../services/digitalDeliveryService')return load('services/digitalDeliveryService.js',{'./dualSizeService':require('../services/dualSizeService'),'crypto':crypto,'path':path,'fs/promises':fsp,'../models/mongo/Order':{findById:()=>({select(){return this;},lean:async()=>null})},'../models/mongo/Product':Product,'../models/mongo/ProductFile':ProductFile,'./digitalUploadValidation':uploadValidation},{process:{env:{PATTERN_FILES_DIR:storage}}});
       if(name==='../services/digitalUploadValidation')return uploadValidation;
       throw new Error('Blocked: '+name);
     }});
@@ -241,7 +241,7 @@ test('existing primary purpose records deliver unchanged through digitalDelivery
   const ProductFile={findOne:()=>({select(){return this;},lean:async()=>null})};
   const Product={findById:()=>({select(){return this;},lean:async()=>product})};
 
-  const delivery=load('services/digitalDeliveryService.js',{'crypto':crypto,'path':path,'fs/promises':fsp,'../models/mongo/Order':Order,'../models/mongo/Product':Product,'../models/mongo/ProductFile':ProductFile,'./digitalUploadValidation':uploadValidation},{process:{env:{PATTERN_FILES_DIR:storage}}});
+  const delivery=load('services/digitalDeliveryService.js',{'./dualSizeService':require('../services/dualSizeService'),'crypto':crypto,'path':path,'fs/promises':fsp,'../models/mongo/Order':Order,'../models/mongo/Product':Product,'../models/mongo/ProductFile':ProductFile,'./digitalUploadValidation':uploadValidation},{process:{env:{PATTERN_FILES_DIR:storage}}});
 
   let order={_id:'legacy-order',payment_status:'paid',payment_verified_at:new Date(),order_status:'received',
     account_customer_id:'buyer',items:[{product_id:product._id,quantity:1,selected_sizes:['M'],selected_formats:['dxf']}]};

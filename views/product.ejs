@@ -1332,13 +1332,14 @@
 
   <%
     // Approved gallery images for Basic Slim Fit Shirt
+    const _dualSizes = typeof dualSizes !== 'undefined' ? dualSizes : { displaySize: s => s, canonicalizeSizes: s => s || [], isSizeMatch: (a, b) => String(a) === String(b) };
     const galleryImages = (product.images || []).filter(Boolean);
     const mainImageSrc = galleryImages[0] || '';
 
     // Pricing setup
     const basePrice = Number(product.base_price || 0);
     const physicalPrice = Number(product.physical_price ?? 0);
-    const configuredSizes = product.available_sizes || [];
+    const configuredSizes = _dualSizes.canonicalizeSizes(product.available_sizes || [], product);
 
     const mappedFormats = typeof digitalAvailability !== 'undefined' ? digitalAvailability : {};
     const initialSelectedSize = Object.values(mappedFormats).find(sizes=>sizes.length)?.[0] || configuredSizes[0];
@@ -1447,7 +1448,7 @@
 
         <!-- Price Display -->
         <div class="ref-price-row">
-          <span class="ref-price-main"><%= basePrice > 0 ? '?' + basePrice.toLocaleString('en-IN') : 'Price not configured' %></span>
+          <span class="ref-price-main"><%= basePrice > 0 ? '\u20B9' + basePrice.toLocaleString('en-IN') : 'Price not configured' %></span>
           <% if (product.compare_at_price && product.compare_at_price > basePrice) { %>
             <span class="ref-price-compare">&#8377;<%= Number(product.compare_at_price).toLocaleString('en-IN') %></span>
             <span class="ref-discount-badge"><%= Math.round((1 - basePrice / product.compare_at_price) * 100) %>% OFF</span>
@@ -1652,7 +1653,7 @@
                       <%= size === initialSelectedSize ? 'checked' : '' %>
                       style="position:absolute;opacity:0;pointer-events:none;"
                     >
-                    <span><%= size %></span>
+                    <span><%= _dualSizes.displaySize(size, product) %></span>
                   </label>
                 <% }) %>
               </div>
@@ -1809,10 +1810,10 @@
                       name="physical_sizes"
                       class="phys-size-check"
                       value="<%= size %>"
-                      data-price="<%= product.size_prices?.find(row => row.size === size)?.price ?? physicalPrice %>"
+                      data-price="<%= product.size_prices?.find(row => _dualSizes.isSizeMatch(row.size, size, '', product))?.price ?? physicalPrice %>"
                       style="position:absolute;opacity:0;pointer-events:none;"
                     >
-                    <span><%= size %><small style="display:block;font-size:10px;font-weight:600;">&#8377;<%= Number(product.size_prices?.find(row => row.size === size)?.price ?? physicalPrice).toLocaleString('en-IN') %></small></span>
+                    <span><%= _dualSizes.displaySize(size, product) %><small style="display:block;font-size:10px;font-weight:600;">&#8377;<%= Number(product.size_prices?.find(row => _dualSizes.isSizeMatch(row.size, size, '', product))?.price ?? physicalPrice).toLocaleString('en-IN') %></small></span>
                   </label>
                 <% }) %>
               </div>
@@ -1834,7 +1835,7 @@
 
             <label class="marker-file-card"><input type="checkbox" id="miniMarkerOption" data-price="<%= product.mini_marker_price || 0 %>" data-files="<%= JSON.stringify(miniMarkerFiles.map(f=>String(f._id))) %>" <%= miniMarkerFiles.length && product.mini_marker_price > 0 ? '' : 'disabled' %>>
               <strong>Fabric Consumption Mini Marker</strong>
-              <span><%= product.mini_marker_price > 0 ? 'INR '+Number(product.mini_marker_price).toFixed(2) : 'Price not configured' %><%= miniMarkerFiles.length ? '' : ' - Upload pending' %></span>
+              <span><%= product.mini_marker_price > 0 ? 'INR '+Number(product.mini_marker_price).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'Price not configured' %><%= miniMarkerFiles.length ? '' : ' - Upload pending' %></span>
             </label><p class="marker-notice-box">Optional PDF/CAD marker bundle. Downloads are available only after verified payment.</p>
           </div>
 
@@ -1861,7 +1862,7 @@
 
             <!-- Option A: Stripes Panel -->
             <div class="custom-marker-panel active" id="panelStripes" role="tabpanel">
-              <label><input type="checkbox" class="marker-service-option" value="stripes" data-price="<%= product.stripes_marker_price || 0 %>" <%= product.stripes_marker_price > 0 ? '' : 'disabled' %>> Stripes Marker Customization &mdash; <%= product.stripes_marker_price > 0 ? 'INR '+Number(product.stripes_marker_price).toFixed(2) : 'Price not configured' %> (enquiry only)</label>
+              <label><input type="checkbox" class="marker-service-option" value="stripes" data-price="<%= product.stripes_marker_price || 0 %>" <%= product.stripes_marker_price > 0 ? '' : 'disabled' %>> Stripes Marker Customization &mdash; <%= product.stripes_marker_price > 0 ? 'INR '+Number(product.stripes_marker_price).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'Price not configured' %> (enquiry only)</label>
               <h5 style="margin:0 0 10px;font-size:13.5px;color:var(--ref-text-dark);font-weight:700;">
                 A. CUSTOMIZE MARKERS FOR STRIPES
               </h5>
@@ -1881,7 +1882,7 @@
 
             <!-- Option B: Checks Panel -->
             <div class="custom-marker-panel" id="panelChecks" role="tabpanel">
-              <label><input type="checkbox" class="marker-service-option" value="checks" data-price="<%= product.checks_marker_price || 0 %>" <%= product.checks_marker_price > 0 ? '' : 'disabled' %>> Checks Marker Customization &mdash; <%= product.checks_marker_price > 0 ? 'INR '+Number(product.checks_marker_price).toFixed(2) : 'Price not configured' %> (enquiry only)</label>
+              <label><input type="checkbox" class="marker-service-option" value="checks" data-price="<%= product.checks_marker_price || 0 %>" <%= product.checks_marker_price > 0 ? '' : 'disabled' %>> Checks Marker Customization &mdash; <%= product.checks_marker_price > 0 ? 'INR '+Number(product.checks_marker_price).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'Price not configured' %> (enquiry only)</label>
               <h5 style="margin:0 0 10px;font-size:13.5px;color:var(--ref-text-dark);font-weight:700;">
                 B. CUSTOMIZE MARKERS FOR CHECKS
               </h5>
@@ -1982,7 +1983,7 @@
                 <% configuredSizes.forEach(size => { %>
                   <div class="trial-size-card trial-size-row" id="trial-size-row-<%= size.toLowerCase() %>" data-size="<%= size %>" style="display:none;background:#FFFFFF;border:1.5px solid #CBD5E1;border-radius:8px;padding:12px;box-sizing:border-box;flex-direction:column;gap:8px;">
                     <div style="display:flex;align-items:center;justify-content:space-between;">
-                      <span style="font-size:14px;font-weight:700;color:var(--ref-text-dark);">Size <%= size %></span>
+                      <span style="font-size:14px;font-weight:700;color:var(--ref-text-dark);">Size <%= _dualSizes.displaySize(size, product) %></span>
                       <span style="font-size:11px;font-weight:700;color:#0284C7;background:#E0F2FE;padding:2px 8px;border-radius:12px;letter-spacing:0.3px;">SAMPLE</span>
                     </div>
                     <label for="trial-select-<%= size.toLowerCase() %>" style="font-size:12px;font-weight:600;color:var(--ref-text-muted);margin:0;cursor:pointer;">
@@ -2304,7 +2305,7 @@
         <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:20px;">
           <% configuredSizes.forEach(size => { %>
             <button type="button" class="ref-size-pill size-guide-select-chip" data-size="<%= size %>">
-              <%= size %>
+              <%= _dualSizes.displaySize(size, product) %>
             </button>
           <% }) %>
         </div>
@@ -2443,6 +2444,7 @@
   <!-- Interactive Client-side Logic -->
   <script>
   (() => {
+    const sizeDisplayMap = <%- JSON.stringify(Object.fromEntries((product.available_sizes || []).map(size => [size, (typeof dualSizes !== 'undefined' ? dualSizes.displaySize(size, product) : size)]))) %>;
     // 1. Multi-Photo Gallery & Front/Back Switching
     const mainImg = document.getElementById('mainProductImage');
     const thumbs = document.querySelectorAll('.ref-thumb-btn');
@@ -2674,7 +2676,7 @@
         softSizeCountLabel.textContent = '(' + selected.length + ' size' + (selected.length === 1 ? '' : 's') + ' selected)';
       }
       if (stickySizeBadge) {
-        stickySizeBadge.textContent = 'Size: ' + (selected.length > 0 ? selected.join(', ') : 'None');
+        stickySizeBadge.textContent = 'Size: ' + (selected.length > 0 ? selected.map(size => sizeDisplayMap[size] || size).join(', ') : 'None');
       }
       recalculateTotals();
     }
@@ -3015,7 +3017,7 @@
       const sumMarker = document.getElementById('sumMarkerStatus');
       if (!sumMarker) return;
       const mini = document.getElementById('miniMarkerOption');
-      sumMarker.textContent = mini?.checked ? 'Fabric Consumption Mini Marker: INR '+Number(mini.dataset.price).toFixed(2) : 'No mini marker selected';
+      sumMarker.textContent = mini?.checked ? 'Fabric Consumption Mini Marker: INR '+Number(mini.dataset.price).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'No mini marker selected';
     }
 
     // 8. Dynamic Subtotal, Tax (18% GST), and Total Calculation
@@ -3103,7 +3105,7 @@
 
       const trialSizeDisplay = document.getElementById('trialSelectedSizeDisplay');
       if (trialSizeDisplay) {
-        trialSizeDisplay.textContent = trialTargetSizes.length > 0 ? trialTargetSizes.join(', ') : 'None';
+        trialSizeDisplay.textContent = trialTargetSizes.length > 0 ? trialTargetSizes.map(size => sizeDisplayMap[size] || size).join(', ') : 'None';
       }
 
       if (hasTrial) {
@@ -3146,7 +3148,7 @@
         trialCost = trialQty * (Number(trialCheck.dataset.price) || config.trial || 0);
         if (sumTrialRow) {
           sumTrialRow.style.display = trialQty > 0 ? 'flex' : 'none';
-          if (sumTrialLabel) sumTrialLabel.textContent = 'Trial Fit Sample (' + trialQty + ' sample' + (trialQty > 1 ? 's' : '') + ')';
+          if (sumTrialLabel) sumTrialLabel.textContent = 'Trial Fit Sample (' + trialTargetSizes.map(size => sizeDisplayMap[size] || size).join(', ') + '; ' + trialQty + ' samples)';
           if (sumTrialPrice) sumTrialPrice.textContent = '₹' + trialCost.toLocaleString('en-IN');
         }
       } else {
@@ -3164,7 +3166,7 @@
       if (measurementRow) measurementRow.style.display = measurementCost > 0 ? 'flex' : 'none';
       const subtotal = softCopyCost + physicalCost + techPackCost + miniCost + trialCost + measurementCost;
       const markerSummary = document.getElementById('sumMarkerStatus');
-      if(markerSummary) markerSummary.textContent = miniCost ? 'Fabric Consumption Mini Marker: INR '+miniCost.toFixed(2) : 'No mini marker selected';
+      if(markerSummary) markerSummary.textContent = miniCost ? 'Fabric Consumption Mini Marker: INR '+miniCost.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'No mini marker selected';
 
       // 18% GST calculation
       const tax = Math.round(subtotal * gstRate) / 100;
@@ -3203,7 +3205,7 @@
     document.querySelectorAll('.marker-service-option').forEach(input=>input.addEventListener('change',()=>{
       const total=Array.from(document.querySelectorAll('.marker-service-option')).filter(i=>i.checked).reduce((sum,i)=>sum+Number(i.dataset.price),0);
       const markerTotalEl = document.getElementById('markerEnquiryTotal');
-      if (markerTotalEl) markerTotalEl.textContent='Selected enquiry services: INR '+total.toFixed(2)+'. Not charged at checkout.';
+      if (markerTotalEl) markerTotalEl.textContent='Selected enquiry services: INR '+total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })+'. Not charged at checkout.';
     }));
     syncDigitalSizeAvailability();
 

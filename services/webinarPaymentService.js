@@ -23,9 +23,10 @@ function createService({ gateway, WebinarModel = Webinar, RegistrationModel = Re
     if(!row || row.registration_status === 'Cancelled') throw failure('Registration is unavailable.');
     if(purpose==='consultation_booking' && row.scheduling_status && row.payment_status==='Paid' && !schedulingReady(row))throw failure('Payment already received. Reload your booking to review scheduling; do not pay again.');
     if(row.amount_paise === 0 || row.payment_status === 'Paid') return {confirmed:purpose==='consultation_booking' && row.scheduling_status?schedulingReady(row) && row.registration_status==='Confirmed':true};
+    if(row.currency !== 'INR') throw failure('Only INR payments are supported. Contact the studio.');
     const api=client();
     if(!row.razorpay_order_id) {
-      const locked = await RegistrationModel.findOneAndUpdate({_id:id,order_creating:false,razorpay_order_id:'',registration_status:'Payment Pending'},{$set:{order_creating:true}},{new:true});
+      const locked = await RegistrationModel.findOneAndUpdate({_id:id,currency:'INR',order_creating:false,razorpay_order_id:'',registration_status:'Payment Pending'},{$set:{order_creating:true}},{new:true});
       if(!locked) throw failure('Payment setup is already in progress. Reload in a moment; if it persists, contact the studio.');
       try {
         const created = await api.orders.create({amount:locked.amount_paise,currency:locked.currency,receipt:`${receiptPrefix}_${locked._id}`,notes:{webinar_registration_id:String(locked._id),payment_purpose:purpose,local_reference_id:String(locked._id)}});

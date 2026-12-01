@@ -202,7 +202,7 @@
                       <strong style="color:#0B192C"><%= it.product_id && it.product_id.name ? it.product_id.name : (it.product_id || 'Pattern Block') %></strong>
                     </td>
                     <td>
-                      <small style="display:block;color:#64748B"><strong>Sizes:</strong> <%= (it.selected_sizes || []).join(', ') || 'Standard size' %></small>
+                      <small style="display:block;color:#64748B"><strong>Sizes:</strong> <%= [...new Set([...(it.selected_sizes || []), ...(it.physical_sizes || []), ...Object.keys(it.trial_sizes || {})])].map(size => dualSizes.displaySize(size, {product_type:it.product_type, category:it.category, name: it.name || it.product_name})).join(', ') || 'Standard size' %></small>
                       <% if (it.selected_files && it.selected_files.length) { %>
                         <small style="display:block;color:#64748B"><strong>Formats:</strong> <%= it.selected_files.map(f => f.file_type || f.file_name).join(', ') %></small>
                       <% } %>

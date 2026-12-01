@@ -498,14 +498,15 @@
                 <a href="/product/<%= item.slug %>" class="cart-item-name"><%= item.name %></a>
 
                 <div class="cart-options-pills">
+                  <% const _dualSizes = typeof dualSizes !== 'undefined' ? dualSizes : { displaySize: s => s }; %>
                   <% if (item.selected_sizes && item.selected_sizes.length) { %>
-                    <span class="cart-pill">Sizes: <%= item.selected_sizes.join(', ') %></span>
+                    <span class="cart-pill">Sizes: <%= item.selected_sizes.map(size => _dualSizes.displaySize(size, {product_type:item.product_type, category:item.category, name: item.name || item.product_name})).join(', ') %></span>
                   <% } %>
                   <% if (item.printable_selected !== false) { %>
                     <span class="cart-pill gold">Digital Soft Copy</span>
                   <% } %>
                   <% if (Number(item.physical_quantity || 0) > 0) { %>
-                    <span class="cart-pill">Printed Hard Copy (×<%= item.physical_quantity %><%= item.physical_sizes && item.physical_sizes.length ? ': ' + item.physical_sizes.join(', ') : '' %>)</span>
+                    <span class="cart-pill">Printed Hard Copy (×<%= item.physical_quantity %><%= item.physical_sizes && item.physical_sizes.length ? ': ' + item.physical_sizes.map(size => _dualSizes.displaySize(size, {product_type:item.product_type, category:item.category, name: item.name || item.product_name})).join(', ') : '' %>)</span>
                   <% } %>
                   <% if (Number(item.trial_quantity || 0) > 0) { %>
                     <span class="cart-pill">Trial Sample (×<%= item.trial_quantity %>)</span>
@@ -519,7 +520,7 @@
                       <% if (f.price_per_selected_size && item.selected_sizes && item.selected_sizes.length) { %>
                         <div class="cart-file-calc" style="font-size:12px;color:var(--slate-500);margin-top:2px;">
                           <%= f.file_price %> per size × <%= item.selected_sizes.length %> selected sizes × quantity <%= item.quantity || 1 %>
-                          (₹<%= (Number(f.file_price || 0) * item.selected_sizes.length * Number(item.quantity || 1)).toFixed(2) %>)
+                          (₹<%= (Number(f.file_price || 0) * item.selected_sizes.length * Number(item.quantity || 1)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) %>)
                         </div>
                       <% } %>
                     <% }); %>

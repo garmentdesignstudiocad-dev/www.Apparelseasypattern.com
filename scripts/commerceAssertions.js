@@ -179,7 +179,7 @@ module.exports=async({models,request,input,paymentOverrides})=>{
     assert.equal((await request('/cart/add',{...sizeOptionPayload,selected_sizes:['M','M'],files:[String(dxf._id)]},'duplicate-size-file')).status,400,'Cart rejects duplicate sizes for a per-size file.');
     assert.equal((await request('/cart/add',sizeOptionPayload,'size-cart')).status,200,'Cart accepts configured DXF and HPGL files.');
     const sizeCart=await request('/cart',undefined,'size-cart');
-    assert.match(sizeCart.html,/M, L/);assert.match(sizeCart.html,/399 per size × 2 selected sizes × quantity 1/i);assert.match(sizeCart.html,/798/);
+    assert.match(sizeCart.html,/M \(40\), L \(42\)/);assert.match(sizeCart.html,/399 per size × 2 selected sizes × quantity 1/i);assert.match(sizeCart.html,/798/);
     const priceWho='per-size-price'; await authCustomer(priceWho);
     const forgedItem={product_id:String(product._id),quantity:1,physical_quantity:0,trial_quantity:0,selected_sizes:['M','L'],printable_selected:false,selected_files:[{id:String(dxf._id),file_price:0,price_per_selected_size:false},{id:String(hpgl._id),file_price:0,price_per_selected_size:false}],selected_addons:[],total:1,unit_price:1};
     assert.equal((await request('/checkout',{customer:input.customer,items:[forgedItem],shipping:{},grand_total:1,tax_amount:0,payment_status:'paid'},priceWho)).status,200,'Checkout accepts configured per-size options despite forged client prices.');

@@ -1,3 +1,4 @@
+const { formatINRText } = require('./currency');
 const crypto=require('crypto');
 const Log=require('../models/mongo/NotificationLog');
 const Settings=require('../models/mongo/NotificationSettings');
@@ -37,7 +38,7 @@ async function enqueue(type,id,job){
 
 const contact=recipient || '';
   next=(next+(contact?' Contact: '+contact:'')).slice(0,700);
-  const amountText=type==='course_enquiry'?'Not applicable':'INR '+(amount/100).toFixed(2);
+  const amountText=type==='course_enquiry'?'Not applicable':formatINRText(amount/100);
   const event=eventName(type,job.event);let subject=`${site.store_name}: ${event.replaceAll('_',' ')}`;
   let message=`Hello ${customer.name || 'Customer'},\n\n${items.map(item=>item.name).join(', ')}\nReference: ${id}\nAmount: ${amountText}\nStatus: ${status}\n${next}\n${receiptLink?'Receipt: '+receiptLink:receipt?'Your paid receipt is available from your confirmation page.':''}\n\n${site.store_name}`;
   if(type==='consultation_booking' && row.scheduling_status){
@@ -46,7 +47,7 @@ const contact=recipient || '';
     message+='An alternative requires explicit customer acceptance in the booking browser. Payment alone does not confirm availability.\n';
   }
   if(type==='product_order'){
-    const money=value=>'INR '+Number(value || 0).toFixed(2);
+    const money=formatINRText;
     const detail=row.items.map(item=>[
       item.product_name || 'Pattern',
       'Digital sizes: '+((item.selected_sizes || []).join(', ') || 'As ordered'),

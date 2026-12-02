@@ -21,49 +21,13 @@ Object.assign(process.env, {
   RAZORPAY_KEY_SECRET: ''
 });
 
-const voice = require('../public/js/admin-voice-size');
 const dual = require('../services/dualSizeService');
 const delivery = require('../services/digitalDeliveryService');
 
 let mongo, server, browser;
 
 (async () => {
-  // 1. Voice parser deterministic checks
-  const addCmd = voice.parseVoiceCommand('Add size 5XL, numeric 52');
-  assert.equal(addCmd.recognized, true);
-  assert.equal(addCmd.action, 'add');
-  assert.equal(addCmd.alpha, '5XL');
-  assert.equal(addCmd.numeric, '52');
-
-  const updCmd = voice.parseVoiceCommand('Change size 30 numeric to W30');
-  assert.equal(updCmd.recognized, true);
-  assert.equal(updCmd.action, 'update_numeric');
-  assert.equal(updCmd.alpha, '30');
-  assert.equal(updCmd.numeric, 'W30');
-
-  const disCmd = voice.parseVoiceCommand('Disable size 2XL');
-  assert.equal(disCmd.recognized, true);
-  assert.equal(disCmd.action, 'disable');
-  assert.equal(disCmd.alpha, '2XL');
-
-  const enCmd = voice.parseVoiceCommand('Enable size M');
-  assert.equal(enCmd.recognized, true);
-  assert.equal(enCmd.action, 'enable');
-  assert.equal(enCmd.alpha, 'M');
-
-  const rmCmd = voice.parseVoiceCommand('Remove size 36');
-  assert.equal(rmCmd.recognized, true);
-  assert.equal(rmCmd.action, 'remove');
-  assert.equal(rmCmd.alpha, '36');
-
-  const listCmd = voice.parseVoiceCommand('Show sizes');
-  assert.equal(listCmd.recognized, true);
-  assert.equal(listCmd.action, 'list');
-
-  assert.equal(voice.parseVoiceCommand('').recognized, false);
-  assert.equal(voice.parseVoiceCommand('Do something random and unsupported').recognized, false);
-
-  // 2. Non-shirt product uses ONLY its own size_configs (no hardcoded XS-7XL)
+  // 1. Non-shirt product uses ONLY its own size_configs (no hardcoded XS-7XL)
   const jeansObj = {
     product_type: 'jeans',
     category: 'jeans',
@@ -160,22 +124,19 @@ let mongo, server, browser;
   const initialAlphas = await page.locator('#size-manager-tbody .sm-alpha').evaluateAll(els => els.map(el => el.value));
   assert.deepEqual(initialAlphas, ['28', '30', '32']);
 
-  // Expand Voice Size Entry Assistant (Beta MVP), preview command, verify draft untouched before confirm
-  await page.locator('#admin-voice-engine summary').click();
-  await page.fill('#admin-voice-input', 'Add size 34, numeric W34');
-  await page.click('#admin-voice-preview');
-  await page.waitForSelector('#admin-voice-action', { state: 'visible' });
-  assert.match(await page.locator('#admin-voice-transcript').innerText(), /Add size 34, numeric W34/);
-  assert.equal(await page.locator('#size-manager-tbody tr.size-manager-row').count(), 3); // Not applied yet!
+  // Verify Admin Voice UI / microphone controls are completely removed
+  assert.equal(await page.locator('#admin-voice-engine, #voice-size-assistant, #admin-voice-mic').count(), 0);
+  assert.equal(await page.evaluate(() => Boolean(window.AEPAdminVoice || window.AEPVoiceSize || window.AEPApplyProductSizeCommand)), false);
 
-  // Confirm voice command -> adds 34 (W34) to draft table (not published)
-  await page.click('#admin-voice-confirm');
+  // Manually Add size 34 (W34) in Size Manager table (draft only, not published)
+  await page.fill('#sm-new-alpha', '34');
+  await page.fill('#sm-new-numeric', 'W34');
+  await page.click('#btn-sm-add-size');
   assert.equal(await page.locator('#size-manager-tbody tr.size-manager-row').count(), 4);
 
-  // Second voice command: update size 30 numeric ID -> W30
-  await page.fill('#admin-voice-input', 'Change size 30 numeric to W30');
-  await page.click('#admin-voice-preview');
-  await page.click('#admin-voice-confirm');
+  // Manually update size 30 numeric ID -> W30 in Size Manager table
+  const row30 = page.locator('#size-manager-tbody tr.size-manager-row').filter({ has: page.locator('input.sm-alpha[value="30"]') });
+  await row30.locator('.sm-numeric').fill('W30');
 
   // Save Draft (button value="save")
   await page.click('button[name="admin_action"][value="save"]');
@@ -334,15 +295,11 @@ let mongo, server, browser;
   }, { url: '/admin/products/' + jeans.id + '/edit', csrf: csrfToken });
   assert.match(deleteAttempt, /Cannot delete size.*30/i);
 
-  // Instead DISABLE size 30 and change its numeric ID -> live storefront hides 30, historical order STILL shows 30 (W30)
+  // Instead manually DISABLE size 30 and change its numeric ID -> live storefront hides 30, historical order STILL shows 30 (W30)
   await page.goto(origin + '/admin/products/' + jeans.id + '/edit');
-  await page.locator('#admin-voice-engine summary').click();
-  await page.fill('#admin-voice-input', 'Disable size 30');
-  await page.click('#admin-voice-preview');
-  await page.click('#admin-voice-confirm');
-  await page.fill('#admin-voice-input', 'Change size 30 numeric to OLD30');
-  await page.click('#admin-voice-preview');
-  await page.click('#admin-voice-confirm');
+  const row30Edit = page.locator('#size-manager-tbody tr.size-manager-row').filter({ has: page.locator('input.sm-alpha[value="30"]') });
+  await row30Edit.locator('.sm-enabled').uncheck();
+  await row30Edit.locator('.sm-numeric').fill('OLD30');
   await page.click('button[name="admin_action"][value="activate"]');
   await page.waitForLoadState('networkidle');
 
@@ -355,7 +312,7 @@ let mongo, server, browser;
   assert.ok(!accountHtml.includes('OLD30'), 'Historical order must not mutate to OLD30');
 
   assert.deepEqual(errors, []);
-  console.log('PASS: Dynamic Admin Size Manager, Non-Shirt isolation, Order/File deletion lock, Size label snapshot preservation, Missing-file publish check, and Beta Voice Assistant verified. No screenshots.');
+  console.log('PASS: Dynamic Admin Size Manager, Non-Shirt isolation, Order/File deletion lock, Size label snapshot preservation, Missing-file publish check, and complete Voice Assistant removal verified. No screenshots.');
 })().catch(e => {
   console.error(e);
   process.exitCode = 1;

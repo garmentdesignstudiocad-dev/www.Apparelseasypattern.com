@@ -441,27 +441,6 @@ router.get(['/', '/dashboard'], adminAuth, async (req, res) => {
   });
 });
 
-router.get('/api/products', adminAuth, async (req, res) => {
-  try {
-    const rawQ = String(req.query.q || '').trim().slice(0, 160);
-    const filter = rawQ
-      ? { name: { $regex: (req.query.exact === '1' ? '^' : '') + rawQ.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + (req.query.exact === '1' ? '$' : ''), $options: 'i' } }
-      : {};
-    const docs = await Product.find(filter).sort({ updatedAt: -1 }).limit(5).select('_id name slug status').lean();
-    res.json({
-      products: docs.map(p => ({
-        id: String(p._id),
-        name: p.name,
-        slug: p.slug,
-        status: p.status || 'draft',
-      })),
-    });
-  } catch (err) {
-    logError('Admin product lookup error:', err);
-    res.status(500).json({ error: 'Unable to look up products.' });
-  }
-});
-
 router.get('/products', adminAuth, async (req, res) => {
   try {
     // Admin must include drafts and inactive records; publicFilter is storefront-only.

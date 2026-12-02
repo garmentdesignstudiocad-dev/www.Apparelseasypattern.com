@@ -2308,43 +2308,6 @@
       syncOutputs(false);
     }
 
-    // Shared voice panel confirms once, then reuses the existing size table functions.
-    function applySizeCommand(cmd) {
-      if (!cmd || !['list', 'add', 'update_numeric', 'disable', 'enable'].includes(cmd.action)) throw new Error('Unsupported size command.');
-      if (tbody.closest('.step-section--locked')) throw new Error('Unlock the pricing section first.');
-      const findRow = alpha => Array.from(tbody.querySelectorAll('tr.size-manager-row')).find(tr =>
-        (tr.querySelector('.sm-alpha')?.value || '').trim().toLowerCase() === alpha.toLowerCase()
-      );
-      if (cmd.action === 'list') {
-        const list = readRows().map(r => `${r.alpha}${r.numeric ? ' (' + r.numeric + ')' : ''}${r.enabled ? '' : ' [disabled]'}`).join(', ');
-        return 'Configured sizes: ' + (list || 'None');
-      } else if (cmd.action === 'add') {
-        const row = findRow(cmd.alpha);
-        if (row) {
-          row.querySelector('.sm-enabled').checked = true;
-          if (cmd.numeric) row.querySelector('.sm-numeric').value = cmd.numeric;
-          syncOutputs(true);
-        } else {
-          addSizeRow({ alpha: cmd.alpha, numeric: cmd.numeric || '', enabled: true });
-        }
-        return 'Applied to draft table. Click Save Draft or Publish Product to save.';
-      } else if (cmd.action === 'update_numeric') {
-        const row = findRow(cmd.alpha);
-        if (!row) return 'Size "' + cmd.alpha + '" was not found in the table.';
-        row.querySelector('.sm-numeric').value = cmd.numeric;
-        syncOutputs(true);
-        return 'Updated numeric ID in draft table. Click Save Draft or Publish Product to save.';
-      } else if (cmd.action === 'disable' || cmd.action === 'enable') {
-        const row = findRow(cmd.alpha);
-        if (!row) return 'Size "' + cmd.alpha + '" was not found in the table.';
-        row.querySelector('.sm-enabled').checked = cmd.action === 'enable';
-        syncOutputs(true);
-        return 'Updated size status in draft table. Click Save Draft or Publish Product to save.';
-      }
-      return '';
-    }
-    window.AEPApplyProductSizeCommand = applySizeCommand;
-
   })();
   </script>
 </body>

@@ -161,21 +161,21 @@ let mongo, server, browser;
   assert.deepEqual(initialAlphas, ['28', '30', '32']);
 
   // Expand Voice Size Entry Assistant (Beta MVP), preview command, verify draft untouched before confirm
-  await page.locator('#voice-size-assistant summary').click();
-  await page.fill('#voice-command-input', 'Add size 34, numeric W34');
-  await page.click('#btn-voice-parse');
-  await page.waitForSelector('#voice-confirmation-box', { state: 'visible' });
-  assert.match(await page.locator('#voice-transcript-text').innerText(), /Add size 34, numeric W34/);
+  await page.locator('#admin-voice-engine summary').click();
+  await page.fill('#admin-voice-input', 'Add size 34, numeric W34');
+  await page.click('#admin-voice-preview');
+  await page.waitForSelector('#admin-voice-action', { state: 'visible' });
+  assert.match(await page.locator('#admin-voice-transcript').innerText(), /Add size 34, numeric W34/);
   assert.equal(await page.locator('#size-manager-tbody tr.size-manager-row').count(), 3); // Not applied yet!
 
   // Confirm voice command -> adds 34 (W34) to draft table (not published)
-  await page.click('#btn-voice-confirm');
+  await page.click('#admin-voice-confirm');
   assert.equal(await page.locator('#size-manager-tbody tr.size-manager-row').count(), 4);
 
   // Second voice command: update size 30 numeric ID -> W30
-  await page.fill('#voice-command-input', 'Change size 30 numeric to W30');
-  await page.click('#btn-voice-parse');
-  await page.click('#btn-voice-confirm');
+  await page.fill('#admin-voice-input', 'Change size 30 numeric to W30');
+  await page.click('#admin-voice-preview');
+  await page.click('#admin-voice-confirm');
 
   // Save Draft (button value="save")
   await page.click('button[name="admin_action"][value="save"]');
@@ -336,13 +336,13 @@ let mongo, server, browser;
 
   // Instead DISABLE size 30 and change its numeric ID -> live storefront hides 30, historical order STILL shows 30 (W30)
   await page.goto(origin + '/admin/products/' + jeans.id + '/edit');
-  await page.locator('#voice-size-assistant summary').click();
-  await page.fill('#voice-command-input', 'Disable size 30');
-  await page.click('#btn-voice-parse');
-  await page.click('#btn-voice-confirm');
-  await page.fill('#voice-command-input', 'Change size 30 numeric to OLD30');
-  await page.click('#btn-voice-parse');
-  await page.click('#btn-voice-confirm');
+  await page.locator('#admin-voice-engine summary').click();
+  await page.fill('#admin-voice-input', 'Disable size 30');
+  await page.click('#admin-voice-preview');
+  await page.click('#admin-voice-confirm');
+  await page.fill('#admin-voice-input', 'Change size 30 numeric to OLD30');
+  await page.click('#admin-voice-preview');
+  await page.click('#admin-voice-confirm');
   await page.click('button[name="admin_action"][value="activate"]');
   await page.waitForLoadState('networkidle');
 

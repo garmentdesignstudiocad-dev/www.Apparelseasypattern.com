@@ -145,7 +145,7 @@
                   </td>
                   <td data-label="Actions">
                     <div class="admin-product-actions">
-                      <a class="btn small primary" href="/admin/products/<%= product._id %>/edit" aria-label="Edit <%= product.name %>">Edit</a>
+                      <a class="btn small primary" href="/admin/products/<%= product._id %>/edit" data-voice-product="<%= product.name %>" aria-label="Edit <%= product.name %>">Edit</a>
                       <a class="btn small ghost" href="/admin/products/<%= product._id %>/files" aria-label="Review files for <%= product.name %>">Files<% if (reviewFiles.length) { %> · Review<% } %></a>
                       <a class="btn small ghost" href="/admin/products/<%= product._id %>/addons" aria-label="Manage optional add-ons for <%= product.name %>">Add-ons</a>
                       <% if (live) { %>

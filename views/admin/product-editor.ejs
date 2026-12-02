@@ -1430,26 +1430,7 @@
               <input name="available_sizes" value="<%= sizesArr.join(', ') %>" placeholder="e.g. XS, S, M, L or 28, 30, 32" style="width:100%;padding:8px 12px;border:1px solid var(--admin-border);border-radius:8px;font-size:13px">
 
               <!-- Simple Admin Voice Size Entry Assistant (Optional MVP) -->
-              <details id="voice-size-assistant" style="margin-top:10px;background:#FFF;border:1px solid #CBD5E1;border-radius:8px;padding:10px">
-                <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--admin-navy)">Voice Size Entry (Optional Assistant — Confirm Before Applying)</summary>
-                <p style="font-size:11.5px;color:#64748B;margin:6px 0 8px">
-                  Supports deterministic commands only: "Add size 5XL, numeric 52", "Change XL numeric size to 44", "Disable size 7XL", "Enable size 5XL", "Show available sizes". Never publishes automatically.
-                </p>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
-                  <button type="button" id="btn-voice-mic" class="btn ghost small" style="font-size:12px">&#127908; Start Microphone</button>
-                  <input type="text" id="voice-command-input" placeholder='Type or speak command (e.g. Add size 5XL, numeric 52)' style="flex:1;min-width:220px;padding:6px 10px;border:1px solid #CBD5E1;border-radius:6px;font-size:12px">
-                  <button type="button" id="btn-voice-parse" class="btn ghost small" style="font-size:12px">Preview Command</button>
-                </div>
-                <div id="voice-status-msg" style="font-size:11.5px;color:#475569;margin-bottom:6px"></div>
-                <div id="voice-confirmation-box" style="display:none;background:#FFFBEB;border:1px solid #FCD34D;border-radius:6px;padding:8px 10px;font-size:12px">
-                  <div><strong>Recognized Transcript:</strong> <span id="voice-transcript-text"></span></div>
-                  <div style="margin:4px 0"><strong>Proposed Draft Change:</strong> <span id="voice-proposed-summary"></span></div>
-                  <div style="display:flex;gap:8px;margin-top:6px">
-                    <button type="button" id="btn-voice-confirm" class="btn primary small" style="font-size:11.5px">Confirm &amp; Apply to Draft</button>
-                    <button type="button" id="btn-voice-cancel" class="btn ghost small" style="font-size:11.5px">Cancel</button>
-                  </div>
-                </div>
-              </details>
+
             </div>
 
             <div style="margin-bottom:16px">
@@ -2217,7 +2198,6 @@
 
   })();
   </script>
-  <script src="/js/admin-voice-size.js"></script>
   <script>
   (() => {
     const tbody = document.getElementById('size-manager-tbody');
@@ -2328,71 +2308,16 @@
       syncOutputs(false);
     }
 
-    // Voice Assistant UI wiring (requires explicit confirmation before draft edit)
-    let pendingVoiceCmd = null;
-    const voiceInput = document.getElementById('voice-command-input');
-    const voiceStatus = document.getElementById('voice-status-msg');
-    const voiceBox = document.getElementById('voice-confirmation-box');
-    const voiceTranscriptEl = document.getElementById('voice-transcript-text');
-    const voiceSummaryEl = document.getElementById('voice-proposed-summary');
-
-    function previewVoiceText(text) {
-      if (!window.AEPVoiceSize) return;
-      const parsed = window.AEPVoiceSize.parseVoiceCommand(text);
-      if (!parsed.recognized) {
-        pendingVoiceCmd = null;
-        if (voiceBox) voiceBox.style.display = 'none';
-        if (voiceStatus) { voiceStatus.style.color = '#DC2626'; voiceStatus.textContent = parsed.error; }
-        return;
-      }
-      pendingVoiceCmd = parsed;
-      if (voiceStatus) { voiceStatus.style.color = '#0369A1'; voiceStatus.textContent = 'Command parsed. Review and confirm below before modifying draft.'; }
-      if (voiceTranscriptEl) voiceTranscriptEl.textContent = parsed.transcript;
-      if (voiceSummaryEl) voiceSummaryEl.textContent = parsed.summary;
-      if (voiceBox) voiceBox.style.display = 'block';
-    }
-
-    document.getElementById('btn-voice-parse')?.addEventListener('click', () => {
-      previewVoiceText(voiceInput?.value || '');
-    });
-
-    document.getElementById('btn-voice-mic')?.addEventListener('click', () => {
-      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRec) {
-        if (voiceStatus) { voiceStatus.style.color = '#B45309'; voiceStatus.textContent = 'Browser speech recognition is unavailable here. Type your command in the box and click Preview Command.'; }
-        return;
-      }
-      const rec = new SpeechRec();
-      rec.lang = 'en-IN';
-      rec.interimResults = false;
-      rec.maxAlternatives = 1;
-      if (voiceStatus) { voiceStatus.style.color = '#0369A1'; voiceStatus.textContent = 'Listening for size command (microphone permission required)...'; }
-      rec.onresult = event => {
-        const text = event.results?.[0]?.[0]?.transcript || '';
-        if (voiceInput) voiceInput.value = text;
-        previewVoiceText(text);
-      };
-      rec.onerror = event => {
-        if (voiceStatus) { voiceStatus.style.color = '#DC2626'; voiceStatus.textContent = 'Microphone / speech error: ' + (event.error || 'permission denied') + '. Use manual entry as fallback.'; }
-      };
-      rec.start();
-    });
-
-    document.getElementById('btn-voice-cancel')?.addEventListener('click', () => {
-      pendingVoiceCmd = null;
-      if (voiceBox) voiceBox.style.display = 'none';
-      if (voiceStatus) { voiceStatus.style.color = '#475569'; voiceStatus.textContent = 'Voice command cancelled. No changes applied.'; }
-    });
-
-    document.getElementById('btn-voice-confirm')?.addEventListener('click', () => {
-      if (!pendingVoiceCmd) return;
-      const cmd = pendingVoiceCmd;
+    // Shared voice panel confirms once, then reuses the existing size table functions.
+    function applySizeCommand(cmd) {
+      if (!cmd || !['list', 'add', 'update_numeric', 'disable', 'enable'].includes(cmd.action)) throw new Error('Unsupported size command.');
+      if (tbody.closest('.step-section--locked')) throw new Error('Unlock the pricing section first.');
       const findRow = alpha => Array.from(tbody.querySelectorAll('tr.size-manager-row')).find(tr =>
         (tr.querySelector('.sm-alpha')?.value || '').trim().toLowerCase() === alpha.toLowerCase()
       );
       if (cmd.action === 'list') {
         const list = readRows().map(r => `${r.alpha}${r.numeric ? ' (' + r.numeric + ')' : ''}${r.enabled ? '' : ' [disabled]'}`).join(', ');
-        if (voiceStatus) { voiceStatus.style.color = '#166534'; voiceStatus.textContent = 'Configured sizes: ' + (list || 'None'); }
+        return 'Configured sizes: ' + (list || 'None');
       } else if (cmd.action === 'add') {
         const row = findRow(cmd.alpha);
         if (row) {
@@ -2402,40 +2327,24 @@
         } else {
           addSizeRow({ alpha: cmd.alpha, numeric: cmd.numeric || '', enabled: true });
         }
-        if (voiceStatus) { voiceStatus.style.color = '#166534'; voiceStatus.textContent = 'Applied to draft table. Click Save Draft or Publish Product to save.'; }
+        return 'Applied to draft table. Click Save Draft or Publish Product to save.';
       } else if (cmd.action === 'update_numeric') {
         const row = findRow(cmd.alpha);
-        if (!row) {
-          if (voiceStatus) { voiceStatus.style.color = '#DC2626'; voiceStatus.textContent = 'Size "' + cmd.alpha + '" was not found in the table.'; }
-        } else {
-          row.querySelector('.sm-numeric').value = cmd.numeric;
-          syncOutputs(true);
-          if (voiceStatus) { voiceStatus.style.color = '#166534'; voiceStatus.textContent = 'Updated numeric ID in draft table. Click Save Draft or Publish Product to save.'; }
-        }
+        if (!row) return 'Size "' + cmd.alpha + '" was not found in the table.';
+        row.querySelector('.sm-numeric').value = cmd.numeric;
+        syncOutputs(true);
+        return 'Updated numeric ID in draft table. Click Save Draft or Publish Product to save.';
       } else if (cmd.action === 'disable' || cmd.action === 'enable') {
         const row = findRow(cmd.alpha);
-        if (!row) {
-          if (voiceStatus) { voiceStatus.style.color = '#DC2626'; voiceStatus.textContent = 'Size "' + cmd.alpha + '" was not found in the table.'; }
-        } else {
-          row.querySelector('.sm-enabled').checked = cmd.action === 'enable';
-          syncOutputs(true);
-          if (voiceStatus) { voiceStatus.style.color = '#166534'; voiceStatus.textContent = 'Updated size status in draft table. Click Save Draft or Publish Product to save.'; }
-        }
-      } else if (cmd.action === 'remove') {
-        const row = findRow(cmd.alpha);
-        if (!row) {
-          if (voiceStatus) { voiceStatus.style.color = '#DC2626'; voiceStatus.textContent = 'Size "' + cmd.alpha + '" was not found.'; }
-        } else if (row.dataset.locked === '1') {
-          if (voiceStatus) { voiceStatus.style.color = '#DC2626'; voiceStatus.textContent = 'Size "' + cmd.alpha + '" is locked by existing orders/files. Disable it instead.'; }
-        } else {
-          row.remove();
-          syncOutputs(true);
-          if (voiceStatus) { voiceStatus.style.color = '#166534'; voiceStatus.textContent = 'Removed size from draft table. Click Save Draft or Publish Product to save.'; }
-        }
+        if (!row) return 'Size "' + cmd.alpha + '" was not found in the table.';
+        row.querySelector('.sm-enabled').checked = cmd.action === 'enable';
+        syncOutputs(true);
+        return 'Updated size status in draft table. Click Save Draft or Publish Product to save.';
       }
-      pendingVoiceCmd = null;
-      if (voiceBox) voiceBox.style.display = 'none';
-    });
+      return '';
+    }
+    window.AEPApplyProductSizeCommand = applySizeCommand;
+
   })();
   </script>
 </body>

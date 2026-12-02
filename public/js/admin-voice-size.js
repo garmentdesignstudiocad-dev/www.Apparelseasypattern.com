@@ -47,7 +47,8 @@
       };
     }
 
-    match = normalized.match(/^(?:change|update|set)\s+(?:size\s+)?([a-z0-9 .-]+?)\s+numeric(?:\s+size|\s+identifier)?\s+(?:to\s+)?([a-z0-9 .-]+)\.?$/i);
+    match = normalized.match(/^(?:change|update|set)\s+(?:the\s+)?numeric(?:\s+size|\s+identifier)?\s+(?:for|of)\s+(?:size\s+)?([a-z0-9 .-]+?)\s+(?:to\s+)?([a-z0-9 .-]+)\.?$/i)
+      || normalized.match(/^(?:change|update|set)\s+(?:size\s+)?([a-z0-9 .-]+?)\s+numeric(?:\s+size|\s+identifier)?\s+(?:to\s+)?([a-z0-9 .-]+)\.?$/i);
     if (match) {
       const alpha = normalizeAlpha(match[1]);
       const numeric = normalizeNumeric(match[2]);

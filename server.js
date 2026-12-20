@@ -11,6 +11,7 @@ if(process.env.NODE_ENV==='production' && !process.env.SESSION_SECRET) throw new
 
 const app = express();
 app.locals.dualSizes = require('./services/dualSizeService');
+app.locals.optionIllustrations = require('./services/optionIllustrations');
 app.locals.adminNavigation = require('./config/adminNavigation');
 app.locals.jsonLd = require('./services/seoService').jsonLd;
 Object.assign(app.locals, require('./config/features').helpers());
@@ -46,12 +47,34 @@ if (process.env.AEP_ISOLATED_MEDIA_TEST === '1') {
     'published'
   );
 
+  const setNoStoreHeaders = res => {
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.set('Pragma', 'no-cache');
+    res.set('Expires', '0');
+  };
+
   app.use(
     '/uploads/products',
     express.static(isolatedMediaDir, {
       fallthrough: false,
       index: false,
-      dotfiles: 'deny'
+      dotfiles: 'deny',
+      cacheControl: false,
+      setHeaders: setNoStoreHeaders
+    })
+  );
+} else {
+  app.use(
+    '/uploads/products',
+    express.static(path.join(__dirname, 'public', 'uploads', 'products'), {
+      index: false,
+      dotfiles: 'deny',
+      cacheControl: false,
+      setHeaders: res => {
+        res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+        res.set('Pragma', 'no-cache');
+        res.set('Expires', '0');
+      }
     })
   );
 }

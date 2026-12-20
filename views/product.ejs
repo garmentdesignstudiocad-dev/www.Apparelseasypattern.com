@@ -1333,6 +1333,8 @@
   <%
     // Approved gallery images for Basic Slim Fit Shirt
     const _dualSizes = typeof dualSizes !== 'undefined' ? dualSizes : { displaySize: s => s, canonicalizeSizes: s => s || [], isSizeMatch: (a, b) => String(a) === String(b) };
+    const _optionIllustrations = typeof optionIllustrations !== 'undefined' ? optionIllustrations : { versionedUrl: u => u || '' };
+    const optionImageSrc = key => _optionIllustrations.versionedUrl(product.option_images?.[key], product);
     const _isAdminDraftPreview = typeof adminPreviewProduct !== 'undefined' && adminPreviewProduct;
     const _pdfPreviews = product.pdf_previews || {};
     const samplePreviewUrl = slot => (_isAdminDraftPreview ? ('/admin/products/' + product._id + '/sample-preview/' + slot) : ('/product/' + product.slug + '/sample-preview/' + slot));
@@ -1498,12 +1500,13 @@
 
             <!-- Digital Soft Copy Option Illustrations (Collage Images 1 & 2) -->
             <div class="option-illustrations-row" style="display:flex;gap:12px;margin:10px 0 12px;flex-wrap:wrap;">
+              <% const digital1Src = optionImageSrc('digital_1'); const digital2Src = optionImageSrc('digital_2'); %>
               <div style="flex:1;min-width:140px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;padding:8px;text-align:center;">
-                <% if (product.option_images?.digital_1) { %><img src="<%= product.option_images.digital_1 %>" alt="Digital CAD Pattern Sheet (DXF/PDF)" style="width:100%;max-height:160px;object-fit:contain;border-radius:4px;display:block;margin:0 auto 6px;"><% } else { %><p>No illustration configured.</p><% } %>
+                <% if (digital1Src) { %><img src="<%= digital1Src %>" alt="Digital CAD Pattern Sheet (DXF/PDF)" style="width:100%;max-height:160px;object-fit:contain;border-radius:4px;display:block;margin:0 auto 6px;"><% } else { %><p>No illustration configured.</p><% } %>
                 <span style="font-size:11.5px;font-weight:600;color:var(--ref-text-muted);">CAD Tiled Sheet Layout (Illustrative Graphic)</span>
               </div>
               <div style="flex:1;min-width:140px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;padding:8px;text-align:center;">
-                <% if (product.option_images?.digital_2) { %><img src="<%= product.option_images.digital_2 %>" alt="Continuous Plotter Roll (HPGL/PLT)" style="width:100%;max-height:160px;object-fit:contain;border-radius:4px;display:block;margin:0 auto 6px;"><% } else { %><p>No illustration configured.</p><% } %>
+                <% if (digital2Src) { %><img src="<%= digital2Src %>" alt="Continuous Plotter Roll (HPGL/PLT)" style="width:100%;max-height:160px;object-fit:contain;border-radius:4px;display:block;margin:0 auto 6px;"><% } else { %><p>No illustration configured.</p><% } %>
                 <span style="font-size:11.5px;font-weight:600;color:var(--ref-text-muted);">Plotter Roll &amp; Cut Outline (Illustrative Graphic)</span>
               </div>
             </div>
@@ -1688,8 +1691,9 @@
             </div>
 
             <!-- Measurement Chart Illustration (Collage Image 3) -->
+            <% const measurementImgSrc = optionImageSrc('measurement'); %>
             <div style="margin:10px 0 12px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;padding:8px;max-width:280px;">
-              <% if (product.option_images?.measurement) { %><img src="<%= product.option_images.measurement %>" alt="Measurement Chart Specification" style="width:100%;max-height:175px;object-fit:contain;border-radius:4px;display:block;margin:0 auto 6px;"><% } else { %><p>No illustration configured.</p><% } %>
+              <% if (measurementImgSrc) { %><img src="<%= measurementImgSrc %>" alt="Measurement Chart Specification" style="width:100%;max-height:175px;object-fit:contain;border-radius:4px;display:block;margin:0 auto 6px;"><% } else { %><p>No illustration configured.</p><% } %>
               <span style="font-size:11.5px;font-weight:600;color:var(--ref-text-muted);display:block;text-align:center;">Body Measurement Spec Guide (Illustrative Graphic)</span>
             </div>
             <% if (_pdfPreviews.measurement?.status === 'generated') { const pv = _pdfPreviews.measurement; %>
@@ -1731,8 +1735,9 @@
             </div>
 
             <!-- Basic Construction Tech Pack Illustration (Collage Image 4) -->
+            <% const techPackImgSrc = optionImageSrc('tech_pack'); %>
             <div style="margin:10px 0 12px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;padding:8px;max-width:280px;">
-              <% if (product.option_images?.tech_pack) { %><img src="<%= product.option_images.tech_pack %>" alt="Basic Construction Tech Pack" style="width:100%;max-height:175px;object-fit:contain;border-radius:4px;display:block;margin:0 auto 6px;"><% } else { %><p>No illustration configured.</p><% } %>
+              <% if (techPackImgSrc) { %><img src="<%= techPackImgSrc %>" alt="Basic Construction Tech Pack" style="width:100%;max-height:175px;object-fit:contain;border-radius:4px;display:block;margin:0 auto 6px;"><% } else { %><p>No illustration configured.</p><% } %>
               <span style="font-size:11.5px;font-weight:600;color:var(--ref-text-muted);display:block;text-align:center;">Garment Construction Details &amp; POM (Illustrative Graphic)</span>
             </div>
             <% if (_pdfPreviews.tech_pack?.status === 'generated') { const pv = _pdfPreviews.tech_pack; %>
@@ -1790,20 +1795,23 @@
                 <span>PATTERN HARD COPY &mdash; Physical Printout</span>
               </div>
             </div>
-            <div class="option-illustrations-row" style="display:flex;gap:12px;margin:10px 0 12px;flex-wrap:wrap;">
-              <% if (product.option_images?.physical) { %>
-                <div style="flex:1;min-width:140px;max-width:280px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;padding:8px;text-align:center;">
-                  <img src="<%= product.option_images.physical %>" alt="Physical Hard Copy Pattern Illustration" style="width:100%;max-height:175px;object-fit:contain;border-radius:4px;display:block;margin:0 auto 6px;">
-                  <span style="font-size:11.5px;font-weight:600;color:var(--ref-text-muted);">Printed Pattern Copy Set (Illustrative Graphic)</span>
-                </div>
-              <% } %>
-              <% if (product.option_images?.physical_2) { %>
-                <div style="flex:1;min-width:140px;max-width:280px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;padding:8px;text-align:center;">
-                  <img src="<%= product.option_images.physical_2 %>" alt="Full-Scale Garment Pattern Hard Copy Illustration" style="width:100%;max-height:175px;object-fit:contain;border-radius:4px;display:block;margin:0 auto 6px;">
-                  <span style="font-size:11.5px;font-weight:600;color:var(--ref-text-muted);">Full-Scale Garment Pattern Sheet (Illustrative Graphic)</span>
-                </div>
-              <% } %>
-            </div>
+            <% const physicalImgSrc = optionImageSrc('physical'); const physical2ImgSrc = optionImageSrc('physical_2'); %>
+            <% if (physicalImgSrc || physical2ImgSrc) { %>
+              <div class="option-illustrations-row" style="display:flex;gap:12px;margin:10px 0 12px;flex-wrap:wrap;">
+                <% if (physicalImgSrc) { %>
+                  <div style="flex:1;min-width:140px;max-width:280px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;padding:8px;text-align:center;">
+                    <img src="<%= physicalImgSrc %>" alt="Physical Hard Copy Pattern Illustration" style="width:100%;max-height:175px;object-fit:contain;border-radius:4px;display:block;margin:0 auto 6px;">
+                    <span style="font-size:11.5px;font-weight:600;color:var(--ref-text-muted);">Printed Pattern Copy Set (Illustrative Graphic)</span>
+                  </div>
+                <% } %>
+                <% if (physical2ImgSrc) { %>
+                  <div style="flex:1;min-width:140px;max-width:280px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;padding:8px;text-align:center;">
+                    <img src="<%= physical2ImgSrc %>" alt="Full-Scale Garment Pattern Hard Copy Illustration" style="width:100%;max-height:175px;object-fit:contain;border-radius:4px;display:block;margin:0 auto 6px;">
+                    <span style="font-size:11.5px;font-weight:600;color:var(--ref-text-muted);">Full-Scale Garment Pattern Sheet (Illustrative Graphic)</span>
+                  </div>
+                <% } %>
+              </div>
+            <% } %>
             <% if (_pdfPreviews.physical?.status === 'generated') { const pv = _pdfPreviews.physical; %>
               <div class="pdf-sample-preview-card" data-preview-slot="physical" style="margin:10px 0 12px;background:#F0FDF4;border:1px solid #86EFAC;border-radius:8px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
                 <div style="display:flex;align-items:center;gap:10px;">
@@ -1892,9 +1900,10 @@
                 <span>FABRIC CONSUMPTION MINI MARKER &mdash; Solid (Default)</span>
               </div>
             </div>
-            <% if (product.option_images?.mini_marker) { %>
+            <% const miniMarkerImgSrc = optionImageSrc('mini_marker'); %>
+            <% if (miniMarkerImgSrc) { %>
               <div style="margin:10px 0 12px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;padding:8px;max-width:280px;">
-                <img src="<%= product.option_images.mini_marker %>" alt="Mini Marker Cutting Layout Illustration" style="width:100%;max-height:175px;object-fit:contain;border-radius:4px;display:block;margin:0 auto 6px;">
+                <img src="<%= miniMarkerImgSrc %>" alt="Mini Marker Cutting Layout Illustration" style="width:100%;max-height:175px;object-fit:contain;border-radius:4px;display:block;margin:0 auto 6px;">
                 <span style="font-size:11.5px;font-weight:600;color:var(--ref-text-muted);display:block;text-align:center;">Mini Marker Cutting Layout (Illustrative Graphic)</span>
               </div>
             <% } %>
@@ -1931,9 +1940,10 @@
             <p style="font-size:12.5px;color:var(--ref-text-muted);margin:0 0 12px;">
               Specify fabric repeat dimensions for custom engineered marker requests.
             </p>
-            <% if (product.option_images?.optimized_marker) { %>
+            <% const optimizedMarkerImgSrc = optionImageSrc('optimized_marker'); %>
+            <% if (optimizedMarkerImgSrc) { %>
               <div style="margin:10px 0 12px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;padding:8px;max-width:280px;">
-                <img src="<%= product.option_images.optimized_marker %>" alt="Conception Optimized Mini Marker Illustration" style="width:100%;max-height:175px;object-fit:contain;border-radius:4px;display:block;margin:0 auto 6px;">
+                <img src="<%= optimizedMarkerImgSrc %>" alt="Conception Optimized Mini Marker Illustration" style="width:100%;max-height:175px;object-fit:contain;border-radius:4px;display:block;margin:0 auto 6px;">
                 <span style="font-size:11.5px;font-weight:600;color:var(--ref-text-muted);display:block;text-align:center;">Conception / Optimized Marker Layout (Illustrative Graphic)</span>
               </div>
             <% } %>
@@ -2025,8 +2035,9 @@
             <!-- Complete Trial Fit Sample Illustration (Collage Image 7) -->
             <div class="trial-sample-illustration-card" style="margin:10px 0 14px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;padding:12px;display:flex;flex-direction:column;align-items:center;">
               <div style="width:100%;max-width:320px;display:flex;align-items:center;justify-content:center;">
-                <% if (product.option_images?.trial) { %><img
-                  src="<%= product.option_images.trial %>"
+                <% const trialImgSrc = optionImageSrc('trial'); %>
+                <% if (trialImgSrc) { %><img
+                  src="<%= trialImgSrc %>"
                   alt="Demo Illustration — Trial Fit Sample"
                   style="width:100%;height:auto;max-height:360px;object-fit:contain;display:block;border-radius:6px;"
                   loading="lazy"

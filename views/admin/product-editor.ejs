@@ -866,11 +866,19 @@
         <section id="option-illustrations"><h2>Product Option Illustrations</h2>
           <p>JPG, PNG or WebP, up to 10 MB each. Save Draft preserves live images; Publish applies changes. Removal clears only this slot and keeps the original asset.</p>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px">
-          <% const _optionIllustrations = typeof optionIllustrations !== 'undefined' ? optionIllustrations : { resolve: () => ({}), slots: [] }; const optionImages = _optionIllustrations.resolve(productForm); _optionIllustrations.slots.forEach(([key,label]) => { %>
-            <div><h3><%= label %></h3>
-              <% if (optionImages[key]) { %><img src="<%= optionImages[key] %>" alt="<%= label %> saved image" style="width:100%;height:150px;object-fit:contain"><p>Currently saved image</p><% } else { %><p>No illustration configured.</p><% } %>
-              <label>Upload / Replace<input type="file" name="option_image_<%= key %>" accept="image/jpeg,image/png,image/webp"></label>
-              <label><input type="checkbox" name="remove_option_image_<%= key %>" value="on"> Remove this image slot</label>
+          <% const _optionIllustrations = typeof optionIllustrations !== 'undefined' ? optionIllustrations : { resolve: () => ({}), slots: [], slotDetails: {}, isCustomUpload: () => false, versionedUrl: u => u || '' }; const optionImages = _optionIllustrations.resolve(productForm); _optionIllustrations.slots.forEach(([key,label]) => { const currentSrc = _optionIllustrations.versionedUrl ? _optionIllustrations.versionedUrl(optionImages[key], productForm) : optionImages[key]; const isCustom = _optionIllustrations.isCustomUpload ? _optionIllustrations.isCustomUpload(optionImages[key]) : false; const sectionLabel = _optionIllustrations.slotDetails?.[key]?.section || ''; %>
+            <div data-option-slot="<%= key %>" style="border:1px solid #E2E8F0;border-radius:8px;padding:12px;background:#FFF;">
+              <h3 style="margin:0 0 4px;font-size:14px;"><%= label %></h3>
+              <% if (sectionLabel) { %><p style="margin:0 0 8px;font-size:11.5px;color:#475569;">Maps to: <strong><%= sectionLabel %></strong></p><% } %>
+              <% if (currentSrc) { %>
+                <img data-slot-preview="<%= key %>" src="<%= currentSrc %>" alt="<%= label %> saved image" style="width:100%;height:150px;object-fit:contain;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:4px;margin-bottom:6px;">
+                <p data-slot-status="<%= key %>" style="margin:0 0 8px;font-size:12px;color:<%= isCustom ? '#166534' : '#475569' %>;"><%= isCustom ? 'Custom uploaded image' : 'Default fallback image' %></p>
+              <% } else { %>
+                <img data-slot-preview="<%= key %>" alt="<%= label %> preview" style="display:none;width:100%;height:150px;object-fit:contain;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:4px;margin-bottom:6px;">
+                <p data-slot-status="<%= key %>" style="margin:0 0 8px;font-size:12px;color:#64748B;">No illustration configured.</p>
+              <% } %>
+              <label style="display:block;margin-bottom:6px;">Upload / Replace<input type="file" name="option_image_<%= key %>" data-option-input="<%= key %>" accept="image/jpeg,image/png,image/webp"></label>
+              <label style="display:block;"><input type="checkbox" name="remove_option_image_<%= key %>" data-option-remove="<%= key %>" value="on"> Remove this image slot</label>
             </div>
           <% }); %></div>
         </section>
@@ -1709,6 +1717,24 @@
     document.querySelectorAll('[data-media-preview],input[type=file][accept^="image"],input[name=product_video]').forEach(function(input) {
       if (input.closest('#garment-photo-editor')) return;
       input.addEventListener('change', function() {
+        var optionSlot = input.dataset.optionInput;
+        if (optionSlot) {
+          var card = input.closest('[data-option-slot]');
+          var previewImg = card && card.querySelector('[data-slot-preview]');
+          var statusEl = card && card.querySelector('[data-slot-status]');
+          var removeBox = card && card.querySelector('[data-option-remove]');
+          if (previewImg) {
+            if (previewImg.dataset.objectUrl) URL.revokeObjectURL(previewImg.dataset.objectUrl);
+            if (input.files && input.files[0]) {
+              previewImg.src = URL.createObjectURL(input.files[0]);
+              previewImg.dataset.objectUrl = previewImg.src;
+              previewImg.style.display = 'block';
+              if (statusEl) { statusEl.textContent = 'Selected replacement (Save Draft or Publish to apply)'; statusEl.style.color = '#1D4ED8'; }
+              if (removeBox) removeBox.checked = false;
+            }
+          }
+          return;
+        }
         var video = input.dataset.mediaPreview === 'video' || input.name === 'product_video';
         var preview = input.nextElementSibling;
         if (!preview || !preview.dataset.localPreview) {

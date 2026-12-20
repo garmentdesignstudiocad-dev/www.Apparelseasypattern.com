@@ -9,11 +9,61 @@ const slots = [
   ['optimized_marker', 'Conception / Optimized Mini Marker Illustration (Optional)', ''],
   ['trial', 'Trial Fit Sample - Image 7', 'trial_fit_sample.jpg']
 ];
+
+const slotDetails = {
+  digital_1: { section: 'Soft Copy Bundle — CAD Tiled Sheet' },
+  digital_2: { section: 'Soft Copy Bundle — Plotter Roll' },
+  measurement: { section: 'Spec Sheet / Measurement Chart' },
+  tech_pack: { section: 'Basic Construction Tech Pack' },
+  physical: { section: 'Pattern Hard Copy — Printed Set' },
+  physical_2: { section: 'Pattern Hard Copy — Full-Scale Pattern' },
+  mini_marker: { section: 'Fabric Consumption Mini Marker' },
+  optimized_marker: { section: 'Customize Markers (Stripe / Check)' },
+  trial: { section: 'Trial Fit Sample' }
+};
+
+const staticOptionFiles = new Set([
+  ...slots.map(([, , fallback]) => fallback).filter(Boolean),
+  'img1_soft_cad.jpg',
+  'img2_soft_roll.jpg',
+  'img3_measurement.jpg',
+  'img4_tech_pack.jpg',
+  'img7_trial_sample.jpg'
+]);
+
+function normalizeUrl(url) {
+  if (typeof url !== 'string') return '';
+  const clean = url.trim().split(/[?#]/)[0];
+  if (!clean || clean.includes('..')) return '';
+  if (/^\/uploads\/products\/[a-f0-9-]{36}\.(jpe?g|png|webp)$/i.test(clean)) return clean;
+  if (clean.startsWith('/images/options/') && staticOptionFiles.has(clean.slice('/images/options/'.length))) return clean;
+  return '';
+}
+
+function isCustomUpload(url) {
+  return /^\/uploads\/products\/[a-f0-9-]{36}\.(jpe?g|png|webp)$/i.test(normalizeUrl(url));
+}
+
+function mergeOptionImages(published, draft) {
+  const hasPublished = Boolean(published && typeof published === 'object' && !Array.isArray(published));
+  const hasDraft = Boolean(draft && typeof draft === 'object' && !Array.isArray(draft));
+  if (!hasPublished && !hasDraft) return undefined;
+  return { ...(hasPublished ? published : {}), ...(hasDraft ? draft : {}) };
+}
+
+function versionedUrl(url, product = {}) {
+  const clean = normalizeUrl(url);
+  if (!clean) return '';
+  if (!isCustomUpload(clean)) return clean;
+  const rawTime = product?.updatedAt ? new Date(product.updatedAt).getTime() : 0;
+  return Number.isFinite(rawTime) && rawTime > 0 ? `${clean}?v=${rawTime}` : clean;
+}
+
 function resolve(product = {}) {
   return Object.fromEntries(slots.map(([key,,fallback]) => {
-    const value = product.option_images?.[key];
-    const url = value === undefined ? (fallback ? '/images/options/' + fallback : '') : value;
-    return [key, typeof url === 'string' && (/^\/uploads\/products\/[a-f0-9-]{36}\.(jpg|png|webp)$/.test(url) || slots.some(s => s[2] && url === '/images/options/' + s[2])) ? url : ''];
+    const value = product?.option_images?.[key];
+    const url = (value === undefined || value === null) ? (fallback ? '/images/options/' + fallback : '') : value;
+    return [key, normalizeUrl(url)];
   }));
 }
 function collect(product, body, files) {
@@ -25,4 +75,4 @@ function collect(product, body, files) {
   }
   return result;
 }
-module.exports = {slots, resolve, collect};
+module.exports = {slots, slotDetails, resolve, collect, normalizeUrl, isCustomUpload, mergeOptionImages, versionedUrl};

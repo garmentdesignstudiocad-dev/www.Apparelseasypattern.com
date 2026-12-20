@@ -460,3 +460,211 @@ test('Duplicate HTTPS links keep the first occurrence and gallery order', () => 
   const result=collectMediaUpdate(existing,{gallery_image_links:existing.images.join('\n')+'\nhttps://example.com/new.png\nhttps://example.com/new.png'});
   assert.deepEqual(result.images,[...existing.images,'https://example.com/new.png']);
 });
+
+test('optionIllustrations prioritizes uploaded images, merges partial drafts cleanly, and versions custom URLs', () => {
+  const oi = require('../services/optionIllustrations');
+  const uuidUrl = '/uploads/products/12345678-1234-4234-8234-1234567890ab.png';
+  const merged = oi.mergeOptionImages(
+    { trial: uuidUrl, measurement: '/uploads/products/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.jpg' },
+    { digital_1: '/uploads/products/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.webp' }
+  );
+  assert.equal(merged.trial, uuidUrl);
+  assert.equal(merged.measurement, '/uploads/products/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.jpg');
+  assert.equal(merged.digital_1, '/uploads/products/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.webp');
+
+  const resolved = oi.resolve({ option_images: { digital_1: `${uuidUrl}?v=999`, physical: '/images/options/img5_pattern_hard.jpg', trial: null, tech_pack: '' } });
+  assert.equal(resolved.digital_1, uuidUrl);
+  assert.equal(resolved.physical, '/images/options/img5_pattern_hard.jpg');
+  assert.equal(resolved.trial, '/images/options/trial_fit_sample.jpg');
+  assert.equal(resolved.tech_pack, '');
+
+  const ts = new Date('2026-12-20T04:00:00Z');
+  assert.equal(oi.versionedUrl(uuidUrl, { updatedAt: ts }), `${uuidUrl}?v=${ts.getTime()}`);
+  assert.equal(oi.versionedUrl('/images/options/tech_pack.jpg', { updatedAt: ts }), '/images/options/tech_pack.jpg');
+});
+
+test('Chrome E2E: option illustrations upload, Save Draft, Publish, cache-bust replace, remove, and partial draft merge', async () => {
+  require('./isolatedTestGuard');
+  const fs = require('node:fs');
+  const fsp = require('node:fs/promises');
+  const path = require('node:path');
+  const mongoose = require('mongoose');
+  const { MongoMemoryServer } = require('mongodb-memory-server');
+
+  const cache = path.join(process.env.LOCALAPPDATA || '', 'npm-cache/_npx');
+  const pwDir = fs.existsSync(cache)
+    ? fs.readdirSync(cache).map(d => path.join(cache, d, 'node_modules/playwright')).find(d => fs.existsSync(path.join(d, 'package.json')))
+    : '';
+  assert.ok(pwDir, 'Playwright must be available in npx cache for browser verification');
+
+  const id = 'opt-e2e-' + Date.now();
+  const root = path.resolve(__dirname, '../private/verification/isolated-media', id);
+  Object.assign(process.env, {
+    AEP_ISOLATED_MEDIA_TEST: '1',
+    AEP_MEDIA_TEST_ID: id,
+    MONGOMS_RUNTIME_DOWNLOAD: 'false',
+    NODE_ENV: 'development',
+    SESSION_SECRET: 'isolated-opt-e2e',
+    ADMIN_USERNAME: 'opt-admin',
+    ADMIN_PASSWORD: 'isolated-opt-password',
+    NOTIFICATIONS_WORKER_ENABLED: 'false',
+    SMTP_HOST: '', SMTP_USER: '', SMTP_PASS: '',
+    RAZORPAY_KEY_ID: '', RAZORPAY_KEY_SECRET: '',
+    DB_HOST: '127.0.0.1', DB_PORT: '1',
+    PATTERN_FILES_DIR: path.join(root, 'patterns')
+  });
+  delete require.cache[require.resolve('../middleware/productMediaUpload')];
+  delete require.cache[require.resolve('../services/productMediaIntegration')];
+  delete require.cache[require.resolve('../routes/admin')];
+  delete require.cache[require.resolve('../server')];
+
+  const mongo = await bounded(MongoMemoryServer.create({ binary: { version: '7.0.14' } }), 8000, 'MongoMemoryServer timeout');
+  let server;
+  let browser;
+  const fixtureFiles = [];
+  try {
+    process.env.MONGODB_URI = mongo.getUri();
+    await mongoose.connect(mongo.getUri(), { serverSelectionTimeoutMS: 8000 });
+    const Product = require('../models/mongo/Product');
+    await Product.init();
+    server = require('../server').listen(0, '127.0.0.1');
+    await new Promise(resolve => server.once('listening', resolve));
+    const origin = 'http://127.0.0.1:' + server.address().port;
+
+    const product = await Product.create({
+      name: 'Option Illustration Fixture Shirt',
+      slug: 'option-illustration-fixture',
+      status: 'active',
+      active: true,
+      base_price: 299,
+      physical_price: 499,
+      trial_price: 999,
+      tech_pack_price: 199,
+      mini_marker_price: 149,
+      available_sizes: ['S', 'M'],
+      pattern_options: { printable: true, physical: true, trial: true }
+    });
+    delete require.cache[require.resolve('../services/digitalDeliveryService')];
+    const delivery = require('../services/digitalDeliveryService');
+    const samplePdfBytes = Buffer.from('%PDF-1.4\n%EOF\n');
+    for (const sz of ['S', 'M']) {
+      await delivery.uploadSizeFile(product._id, 'pdf', sz, `fixture-${sz}.pdf`, samplePdfBytes);
+    }
+
+    await fsp.mkdir(root, { recursive: true });
+    // Minimal valid 1x1 PNGs with unique trailing chunks so distinct uploads produce unique files.
+    const pngBase = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1ZkAAAAASUVORK5CYII=', 'base64');
+    const makePng = async name => {
+      const p = path.join(root, name);
+      await fsp.writeFile(p, Buffer.concat([pngBase, Buffer.from(name)]));
+      fixtureFiles.push(p);
+      return p;
+    };
+
+    const { chromium } = require(pwDir);
+    browser = await chromium.launch({ channel: 'chrome', headless: true });
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const pageErrors = [];
+    page.on('pageerror', e => pageErrors.push(e.message));
+
+    await page.goto(origin + '/admin/login');
+    await page.fill('input[name="username"]', 'opt-admin');
+    await page.fill('input[name="password"]', 'isolated-opt-password');
+    await Promise.all([
+      page.waitForURL('**/admin'),
+      page.click('button[type="submit"]')
+    ]);
+
+    const editUrl = `${origin}/admin/products/${product._id}/edit`;
+    const customerUrl = `${origin}/product/option-illustration-fixture`;
+    const targetSlots = ['digital_1', 'digital_2', 'measurement', 'tech_pack', 'physical', 'mini_marker', 'trial'];
+
+    // Step 1: Upload all 7 option slots and Save Draft -> live page still shows fallbacks, preview shows uploads
+    await page.goto(editUrl);
+    for (const key of targetSlots) {
+      const imgPath = await makePng(`${key}-v1.png`);
+      await page.setInputFiles(`input[name="option_image_${key}"]`, imgPath);
+      const previewSrc = await page.getAttribute(`img[data-slot-preview="${key}"]`, 'src');
+      assert.match(previewSrc, /^blob:/, `Admin card updates inline preview immediately for ${key}`);
+    }
+    await Promise.all([
+      page.waitForNavigation(),
+      page.click('button[value="save"]')
+    ]);
+
+    const afterDraftLiveHtml = await (await fetch(customerUrl)).text();
+    assert.match(afterDraftLiveHtml, /soft_copy_bundle_cad\.jpg/);
+    assert.match(afterDraftLiveHtml, /measurement_chart\.jpg/);
+    assert.match(afterDraftLiveHtml, /tech_pack\.jpg/);
+
+    // Verify Admin Draft Preview shows custom uploads instead of static fallbacks
+    const previewRes = await context.request.get(`${origin}/admin/products/${product._id}/preview`);
+    assert.equal(previewRes.status(), 200);
+    const previewHtml = await previewRes.text();
+    const draftDoc = await Product.findById(product._id).select('+editor_draft').lean();
+    for (const key of targetSlots) {
+      assert.match(draftDoc.editor_draft.option_images[key], /^\/uploads\/products\/[a-f0-9-]{36}\.png$/);
+      assert.ok(previewHtml.includes(draftDoc.editor_draft.option_images[key]), `Draft preview renders ${key} upload`);
+    }
+
+    // Step 2: Publish & verify customer page prioritizes all 7 uploaded images with cache-buster & no-store header
+    await page.goto(editUrl);
+    await Promise.all([
+      page.waitForNavigation(),
+      page.click('button[value="activate"]')
+    ]);
+    const publishedDoc = await Product.findById(product._id).lean();
+    await page.goto(`${origin}/product/${publishedDoc.slug}`);
+    for (const key of targetSlots) {
+      const storedUrl = publishedDoc.option_images[key];
+      assert.match(storedUrl, /^\/uploads\/products\/[a-f0-9-]{36}\.png$/, `Clean path persisted in DB for ${key}`);
+      const renderedSrc = await page.locator(`img[src^="${storedUrl}"]`).getAttribute('src');
+      assert.ok(renderedSrc && renderedSrc.includes('?v='), `Rendered image ${key} includes cache-buster ?v=`);
+      const imgRes = await context.request.get(`${origin}${renderedSrc}`);
+      assert.equal(imgRes.status(), 200);
+      assert.match(imgRes.headers()['cache-control'] || '', /no-store/, '/uploads/products sends no-store Cache-Control');
+    }
+    // Hard reload customer page preserves published uploads (not overwritten by static fallbacks)
+    await page.reload({ waitUntil: 'networkidle' });
+    const postReloadHtml = await page.content();
+    for (const fallbackFile of ['soft_copy_bundle_cad.jpg', 'soft_copy_bundle_roll.jpg', 'measurement_chart.jpg', 'tech_pack.jpg', 'img5_pattern_hard.jpg', 'img6_mini_marker.jpg', 'trial_fit_sample.jpg']) {
+      assert.ok(!postReloadHtml.includes(`/images/options/${fallbackFile}`), `Fallback ${fallbackFile} does not override published upload`);
+    }
+
+    // Step 3: Verify partial editor_draft.option_images never clobbers published slots on Save/Publish
+    const replacementPng = await makePng('measurement-partial-v2.png');
+    await Product.updateOne({ _id: product._id }, { $set: { 'editor_draft.option_images': { digital_1: publishedDoc.option_images.digital_1 } } });
+    await page.goto(editUrl);
+    await page.setInputFiles('input[name="option_image_measurement"]', replacementPng);
+    await Promise.all([
+      page.waitForNavigation(),
+      page.click('button[value="activate"]')
+    ]);
+    const afterPartialReplace = await Product.findById(product._id).lean();
+    assert.notEqual(afterPartialReplace.option_images.measurement, publishedDoc.option_images.measurement, 'Measurement replaced with new URL');
+    for (const key of targetSlots.filter(k => k !== 'measurement')) {
+      assert.equal(afterPartialReplace.option_images[key], publishedDoc.option_images[key], `Unedited slot ${key} preserved across partial draft`);
+    }
+
+    // Step 4: Remove one slot (digital_2) & publish, verifying only that slot clears while others persist
+    await page.goto(editUrl);
+    await page.check('input[name="remove_option_image_digital_2"]');
+    await Promise.all([
+      page.waitForNavigation(),
+      page.click('button[value="activate"]')
+    ]);
+    const afterRemove = await Product.findById(product._id).lean();
+    assert.equal(afterRemove.option_images.digital_2, '');
+    assert.equal(afterRemove.option_images.digital_1, afterPartialReplace.option_images.digital_1);
+    assert.equal(afterRemove.option_images.tech_pack, afterPartialReplace.option_images.tech_pack);
+    assert.deepEqual(pageErrors, [], 'Zero uncaught browser errors');
+  } finally {
+    if (browser) await browser.close();
+    if (server) await new Promise(resolve => server.close(resolve));
+    await mongoose.disconnect();
+    await mongo.stop();
+    const parent = path.resolve(__dirname, '../private/verification/isolated-media');
+    if (root.startsWith(parent + path.sep)) await fsp.rm(root, { recursive: true, force: true });
+  }
+});

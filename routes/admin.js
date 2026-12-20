@@ -588,8 +588,11 @@ router.get('/products/:id/preview', adminAuth, async (req, res, next) => {
   try {
     const product = await Product.findById(req.params.id).select('+digital_file +digital_file_map +editor_draft').lean();
     if (!product) return res.sendStatus(404);
+    const optionIllustrations = require('../services/optionIllustrations');
     const mergedPdfPreviews = { ...(product.pdf_previews || {}), ...(product.editor_draft?.pdf_previews || {}) };
+    const mergedOptionImages = optionIllustrations.mergeOptionImages(product.option_images, product.editor_draft?.option_images);
     req.adminPreviewProduct = { ...product, ...(product.editor_draft || {}) };
+    if (mergedOptionImages !== undefined) req.adminPreviewProduct.option_images = mergedOptionImages;
     if (Object.keys(mergedPdfPreviews).length) req.adminPreviewProduct.pdf_previews = mergedPdfPreviews;
     res.locals.adminPreviewProduct = true;
     delete req.adminPreviewProduct.editor_draft;
@@ -607,8 +610,11 @@ router.get('/products/:id/edit', adminAuth, async (req, res) => {
       return res.redirect('/admin/products');
     }
     const hasDraftTechPackPrice = product.editor_draft?.tech_pack_price !== undefined;
+    const optionIllustrations = require('../services/optionIllustrations');
     const mergedPdfPreviews = { ...(product.pdf_previews || {}), ...(product.editor_draft?.pdf_previews || {}) };
+    const mergedOptionImages = optionIllustrations.mergeOptionImages(product.option_images, product.editor_draft?.option_images);
     Object.assign(product, product.editor_draft || {});
+    if (mergedOptionImages !== undefined) product.option_images = mergedOptionImages;
     if (Object.keys(mergedPdfPreviews).length) product.pdf_previews = mergedPdfPreviews;
     delete product.editor_draft;
     const productFiles = await ProductFile.find({ product_id: product._id }).sort({ createdAt: -1 }).select('+digital_file').lean();
@@ -728,7 +734,10 @@ router.post('/products/:id/edit', adminAuth, async (req, res) => {
         ));
       }
     }
+    const optionIllustrations = require('../services/optionIllustrations');
+    const mergedOptionImages = optionIllustrations.mergeOptionImages(product.option_images, product.editor_draft?.option_images);
     const mediaBase = { ...product.toObject(), ...(product.editor_draft || {}) };
+    if (mergedOptionImages !== undefined) mediaBase.option_images = mergedOptionImages;
     const mergedPreviews = { ...(product.pdf_previews || {}), ...(product.editor_draft?.pdf_previews || {}) };
     const pdfPreview = require('../services/pdfPreviewService');
     for (const slot of pdfPreview.PREVIEW_SLOTS) {
@@ -780,9 +789,12 @@ router.post('/products/:id/edit', adminAuth, async (req, res) => {
       const validation = new Product({ ...product.toObject(), ...candidate });
       await validation.validate();
       product.editor_draft = candidate;
+      product.markModified('editor_draft');
     } else {
       Object.assign(product, candidate);
       product.editor_draft = undefined;
+      if (candidate.option_images !== undefined) product.markModified('option_images');
+      if (candidate.pdf_previews !== undefined) product.markModified('pdf_previews');
       await product.validate();
       if (adminAction === 'activate') await require('../services/productDocumentDraft').publish(product, { syncTechPackPrice: publishTechPackPrice });
     }
@@ -799,10 +811,21 @@ router.post('/products/:id/edit', adminAuth, async (req, res) => {
   } catch (err) {
     logError('Admin product update error:', err);
     const [product, productFiles] = await Promise.all([
-      Product.findById(req.params.id).select('+digital_file +digital_file_map').lean(),
+      Product.findById(req.params.id).select('+digital_file +digital_file_map +editor_draft').lean(),
       ProductFile.find({ product_id: req.params.id }).sort({ createdAt: -1 }).select('+digital_file').lean(),
     ]);
+    const optionIllustrations = require('../services/optionIllustrations');
+    const mergedDraftOptionImages = product
+      ? optionIllustrations.mergeOptionImages(product.option_images, product.editor_draft?.option_images)
+      : undefined;
+    const mergedDraftPreviews = product
+      ? { ...(product.pdf_previews || {}), ...(product.editor_draft?.pdf_previews || {}) }
+      : {};
     if (product) {
+      Object.assign(product, product.editor_draft || {});
+      if (mergedDraftOptionImages !== undefined) product.option_images = mergedDraftOptionImages;
+      if (Object.keys(mergedDraftPreviews).length) product.pdf_previews = mergedDraftPreviews;
+      delete product.editor_draft;
       product.hasPrivateBaseFile = Boolean(product.digital_file);
       product.mappedFileSizes=(product.digital_file_map || []).map(file=>file.size);
       delete product.digital_file;
@@ -812,13 +835,24 @@ router.post('/products/:id/edit', adminAuth, async (req, res) => {
       file.hasPrivateFile = Boolean(file.digital_file);
       delete file.digital_file;
     }
+    const mergedForm = {
+      ...product,
+      ...productForm,
+      option_images: mergedDraftOptionImages || product?.option_images,
+      pdf_previews: Object.keys(mergedDraftPreviews).length ? mergedDraftPreviews : product?.pdf_previews,
+      images: product?.images || [],
+      sample_image_url: product?.sample_image_url || '',
+      video_url: product?.video_url || '',
+    };
     res.status(400).render('admin/product-editor', {
       title: 'Edit Product',
       editingProduct: product,
       productFiles,
+      pdfPreviews: require('../services/pdfPreviewService').resolveAdmin(mergedForm, productFiles),
+      sizeConfigs: require('../services/dualSizeService').getSizeConfigs(mergedForm),
       productSetup: productSetup(product || productForm, productFiles),
-      productForm: { ...product, ...productForm, images: product?.images || [], sample_image_url: product?.sample_image_url || '', video_url: product?.video_url || '' },
-      message: 'Could not update product.',
+      productForm: mergedForm,
+      message: /^Digital sizes missing|^A draft document is missing/.test(err?.message) ? err.message : 'Could not update product.',
       messageType: 'error',
       formatCurrency,
     });

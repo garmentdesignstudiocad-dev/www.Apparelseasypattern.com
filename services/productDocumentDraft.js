@@ -110,12 +110,13 @@ async function stage(productId, body, file) {
 
 async function publish(product, { syncTechPackPrice = false } = {}) {
   const dual = require('./dualSizeService');
-  const usesMappedDigital = dual.isShirt(product) || (dual.hasExplicitConfigs(product) && (Boolean(product.digital_file_map?.length) || (product.editor_documents || []).some(d => d.pattern) || !product.digital_file));
+  const hasPerSizeDigital = Boolean(product.digital_file_map?.length) || (product.editor_documents || []).some(d => d.pattern);
+  const usesMappedDigital = (dual.isShirt(product) || dual.hasExplicitConfigs(product)) && (hasPerSizeDigital || !product.digital_file);
   if (usesMappedDigital && product.pattern_options?.printable !== false && (product.available_sizes || []).length > 0) {
     const candidate = product.toObject ? product.toObject() : {...product};
     candidate.digital_file_map = [...(product.digital_file_map || [])];
     for (const entry of product.editor_documents || []) if (entry.pattern) {
-      candidate.digital_file_map = candidate.digital_file_map.filter(row => row.format !== entry.format || !dual.isSizeMatch(row.size, entry.size, entry.format, product));
+      candidate.digital_file_map = candidate.digital_file_map.filter(row => row.format !== entry.format || !dual.isSizeMatch(row.size, entry.size, entry.format, candidate));
       candidate.digital_file_map.push(entry);
     }
     const missing = [];

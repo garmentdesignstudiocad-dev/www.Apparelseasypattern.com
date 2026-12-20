@@ -21,14 +21,36 @@ const SHIRT_DUAL_SIZES = [
 
 const ALL_SHIRT_CANONICAL_SIZES = SHIRT_DUAL_SIZES.map(s => s.canonical);
 
+const DEFAULT_ALPHA_NUMERIC_MAP = Object.freeze(
+  SHIRT_DUAL_SIZES.reduce((acc, entry) => {
+    acc[entry.alpha.toLowerCase()] = entry.numeric;
+    for (const alias of entry.aliases) {
+      if (alias.toLowerCase() !== entry.numeric.toLowerCase()) {
+        acc[alias.toLowerCase()] = entry.numeric;
+      }
+    }
+    return acc;
+  }, {})
+);
+
+function defaultNumericForAlpha(alpha) {
+  return DEFAULT_ALPHA_NUMERIC_MAP[normalizeInput(alpha).toLowerCase()] || '';
+}
+
+function commercialVariantKey(label) {
+  const clean = normalizeInput(label).toLowerCase();
+  if (clean === 'xxl' || clean === '2xl / xxl' || clean === '2xl/xxl') return '2xl';
+  return clean;
+}
+
 function isShirt(product) {
   if (!product) return false;
-  const type = String(product.product_type || '').toLowerCase();
-  if (type) return type === 'shirt';
+  const type = String(product.product_type || '').toLowerCase().trim();
+  if (type) return /\bshirts?\b/.test(type);
   const cat = String(product.category || '').toLowerCase();
   const name = String(product.name || product.product_name || '').toLowerCase();
   const slug = String(product.slug || '').toLowerCase();
-  return type === 'shirt' || /^(?:mens-|womens-)?shirts?$/.test(cat) || /\bshirt\b/.test(name) || /(?:^|-)shirt(?:-|$)/.test(slug) || product.dual_sizing_enabled === true;
+  return /^(?:mens-|womens-)?shirts?$/.test(cat) || /\bshirt\b/.test(name) || /(?:^|-)shirt(?:-|$)/.test(slug) || product.dual_sizing_enabled === true;
 }
 
 function normalizeInput(val) {
@@ -85,12 +107,15 @@ function findShirtEntry(rawSize) {
 function findConfigEntry(rawSize, configs) {
   const clean = normalizeInput(rawSize).toLowerCase();
   if (!clean) return null;
+  const cleanVariant = commercialVariantKey(clean);
   return configs.find(entry => {
-    if (entry.alpha.toLowerCase() === clean) return true;
+    const alphaLower = entry.alpha.toLowerCase();
+    if (alphaLower === clean) return true;
     if (entry.numeric && entry.numeric.toLowerCase() === clean) return true;
     if (entry.display.toLowerCase() === clean) return true;
     if (entry.aliases.some(a => a.toLowerCase() === clean)) return true;
     if (entry.numeric && `${entry.alpha}(${entry.numeric})`.toLowerCase() === clean.replace(/\s+/g, '')) return true;
+    if (cleanVariant === '2xl' && commercialVariantKey(alphaLower) === '2xl') return true;
     return false;
   }) || null;
 }
@@ -112,6 +137,7 @@ function getSizeConfigs(product) {
   if (isShirt(product)) {
     const avail = Array.isArray(product?.available_sizes) ? product.available_sizes : [];
     const availCanonical = avail.map(s => canonicalSize(s, product).toLowerCase());
+    const savedEmptyShirt = Boolean(product && product._id && Array.isArray(product.available_sizes) && availCanonical.length === 0);
     return SHIRT_DUAL_SIZES.map((entry, idx) => ({
       alpha: entry.canonical,
       numeric: entry.numeric,
@@ -119,7 +145,7 @@ function getSizeConfigs(product) {
       display: entry.display,
       aliases: entry.aliases.filter(a => a !== entry.numeric),
       order: idx + 1,
-      enabled: availCanonical.length === 0 || availCanonical.includes(entry.canonical.toLowerCase())
+      enabled: !savedEmptyShirt && (availCanonical.length === 0 || availCanonical.includes(entry.canonical.toLowerCase()))
     }));
   }
   return (product?.available_sizes || []).map((size, idx) => ({
@@ -265,7 +291,7 @@ function parseSizeConfigs(rawInput) {
     if (!alpha || !/^[a-zA-Z0-9 ._/-]{1,40}$/.test(alpha)) {
       throw new Error('Each size must have a valid alphanumeric label (1-40 characters).');
     }
-    const alphaKey = alpha.toLowerCase();
+    const alphaKey = commercialVariantKey(alpha);
     if (seenAlpha.has(alphaKey)) {
       throw new Error(`Duplicate size label "${alpha}" is not allowed.`);
     }
@@ -288,13 +314,13 @@ function parseSizeConfigs(rawInput) {
       : typeof row.aliases === 'string'
         ? row.aliases.split(',')
         : [];
-    const aliases = [...new Set(rawAliases.map(a => normalizeInput(a)).filter(a => a && a.toLowerCase() !== alphaKey))];
+    const aliases = [...new Set(rawAliases.map(a => normalizeInput(a)).filter(a => a && a.toLowerCase() !== alpha.toLowerCase()))];
     for (const alias of aliases) {
       if (!/^[a-zA-Z0-9 ._/-]{1,40}$/.test(alias)) {
         throw new Error(`Invalid alias "${alias}" for size ${alpha}.`);
       }
       const aKey = alias.toLowerCase();
-      if (seenAlpha.has(aKey) || seenAliases.has(aKey)) {
+      if ((seenAlpha.has(aKey) && commercialVariantKey(aKey) !== alphaKey) || seenAliases.has(aKey)) {
         throw new Error(`Size alias "${alias}" collides with another size.`);
       }
       seenAliases.add(aKey);
@@ -309,8 +335,10 @@ function parseSizeConfigs(rawInput) {
 
   // Ensure aliases do not collide with any alpha label declared later in the list.
   for (const row of parsed) {
+    const rowVariant = commercialVariantKey(row.alpha);
     for (const alias of row.aliases) {
-      if (seenAlpha.has(alias.toLowerCase())) {
+      const aliasVariant = commercialVariantKey(alias);
+      if (seenAlpha.has(aliasVariant) && aliasVariant !== rowVariant) {
         throw new Error(`Size alias "${alias}" collides with an existing size label.`);
       }
     }
@@ -335,6 +363,9 @@ function snapshotSizeLabels(product, sizes = []) {
 module.exports = {
   SHIRT_DUAL_SIZES,
   ALL_SHIRT_CANONICAL_SIZES,
+  DEFAULT_ALPHA_NUMERIC_MAP,
+  defaultNumericForAlpha,
+  commercialVariantKey,
   isShirt,
   hasExplicitConfigs,
   findShirtEntry,

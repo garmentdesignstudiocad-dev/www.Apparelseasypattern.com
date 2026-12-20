@@ -1373,10 +1373,13 @@
                 <label style="font-size:14px;font-weight:700;color:var(--admin-navy);margin:0">
                   Size Management (Product-Specific) *
                 </label>
-                <span style="font-size:11.5px;color:#64748B">Save Draft preserves live customer sizes until Publish Product.</span>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                  <button type="button" id="btn-sm-reset-defaults" class="btn ghost small" style="padding:3px 10px;font-size:11.5px">Reset to Default</button>
+                  <span style="font-size:11.5px;color:#64748B">Save Draft preserves live customer sizes until Publish Product.</span>
+                </div>
               </div>
               <%
-                const _smDual = typeof dualSizes !== 'undefined' ? dualSizes : { isShirt: () => false, getSizeConfigs: () => [], displaySize: s => s, canonicalizeSizes: s => s || [], SHIRT_DUAL_SIZES: [] };
+                const _smDual = typeof dualSizes !== 'undefined' ? dualSizes : { isShirt: () => false, getSizeConfigs: () => [], displaySize: s => s, canonicalizeSizes: s => s || [], SHIRT_DUAL_SIZES: [], DEFAULT_ALPHA_NUMERIC_MAP: {} };
                 const _smConfigs = typeof sizeConfigs !== 'undefined' ? sizeConfigs : _smDual.getSizeConfigs(productForm);
                 const sizesArr = _smDual.isShirt(productForm)
                   ? _smDual.canonicalizeSizes(productForm.available_sizes || [], productForm)
@@ -1406,12 +1409,13 @@
                     <% _smConfigs.forEach((cfg, idx) => { %>
                       <tr class="size-manager-row" data-locked="<%= cfg.locked ? '1' : '0' %>" style="border-bottom:1px solid #E2E8F0">
                         <td style="padding:6px 8px"><input type="checkbox" class="sm-enabled" <%= cfg.enabled !== false ? 'checked' : '' %>></td>
-                        <td style="padding:6px 8px"><input type="text" class="sm-alpha" value="<%= cfg.alpha %>" maxlength="40" <%= cfg.locked ? 'readonly' : '' %> style="width:72px;padding:4px 6px;border:1px solid #CBD5E1;border-radius:4px;font-weight:700<%= cfg.locked ? ';background:#F1F5F9' : '' %>"></td>
+                        <td style="padding:6px 8px"><input type="text" class="sm-alpha" list="sm-alpha-defaults" value="<%= cfg.alpha %>" maxlength="40" <%= cfg.locked ? 'readonly' : '' %> style="width:72px;padding:4px 6px;border:1px solid #CBD5E1;border-radius:4px;font-weight:700<%= cfg.locked ? ';background:#F1F5F9' : '' %>"></td>
                         <td style="padding:6px 8px"><input type="text" class="sm-numeric" value="<%= cfg.numeric || '' %>" maxlength="40" placeholder="opt." style="width:68px;padding:4px 6px;border:1px solid #CBD5E1;border-radius:4px"></td>
                         <td style="padding:6px 8px"><input type="text" class="sm-aliases" value="<%= (cfg.aliases || []).join(', ') %>" maxlength="120" placeholder="e.g. XXL" style="width:88px;padding:4px 6px;border:1px solid #CBD5E1;border-radius:4px"></td>
                         <td style="padding:6px 8px"><input type="number" class="sm-order" value="<%= Number(cfg.order || (idx + 1)) %>" style="width:54px;padding:4px 6px;border:1px solid #CBD5E1;border-radius:4px"></td>
                         <td style="padding:6px 8px;font-size:11px;color:#475569"><%= (cfg.formats && cfg.formats.length) ? cfg.formats.join(', ') : 'None uploaded' %></td>
-                        <td style="padding:6px 8px">
+                        <td style="padding:6px 8px;white-space:nowrap">
+                          <button type="button" class="btn ghost small sm-reset-btn" title="Reset numeric ID to default mapping" style="padding:2px 6px;font-size:11px;margin-right:4px">Reset</button>
                           <% if (cfg.locked) { %>
                             <span title="Referenced by existing orders or pattern files" style="font-size:11px;color:#64748B">In use</span>
                           <% } else { %>
@@ -1424,12 +1428,85 @@
                 </table>
               </div>
 
-              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;padding:8px;background:#FFF;border:1px dashed #CBD5E1;border-radius:8px">
-                <strong style="font-size:12px;color:var(--admin-navy)">Add Size:</strong>
-                <input type="text" id="sm-new-alpha" placeholder="Alpha (e.g. 5XL, 32, 4Y)" maxlength="40" style="width:140px;padding:5px 8px;border:1px solid #CBD5E1;border-radius:6px;font-size:12px">
-                <input type="text" id="sm-new-numeric" placeholder="Numeric ID (optional, e.g. 52)" maxlength="40" style="width:150px;padding:5px 8px;border:1px solid #CBD5E1;border-radius:6px;font-size:12px">
-                <input type="text" id="sm-new-aliases" placeholder="Aliases (optional, e.g. XXL)" maxlength="100" style="width:140px;padding:5px 8px;border:1px solid #CBD5E1;border-radius:6px;font-size:12px">
-                <button type="button" id="btn-sm-add-size" class="btn ghost small" style="font-size:12px">+ Add Size</button>
+              <datalist id="sm-alpha-defaults">
+                <option value="XS">XS (38)</option>
+                <option value="S">S (39)</option>
+                <option value="M">M (40)</option>
+                <option value="L">L (42)</option>
+                <option value="XL">XL (44)</option>
+                <option value="2XL">2XL / XXL (46)</option>
+                <option value="XXL">XXL / 2XL (46)</option>
+                <option value="3XL">3XL (48)</option>
+                <option value="4XL">4XL (50)</option>
+                <option value="5XL">5XL (52)</option>
+                <option value="6XL">6XL (54)</option>
+                <option value="7XL">7XL (56)</option>
+              </datalist>
+              <%
+                const _bulkShirtDefaults = (_smDual.SHIRT_DUAL_SIZES && _smDual.SHIRT_DUAL_SIZES.length)
+                  ? _smDual.SHIRT_DUAL_SIZES
+                  : [
+                      { canonical: 'XS', numeric: '38', display: 'XS (38)' },
+                      { canonical: 'S', numeric: '39', display: 'S (39)' },
+                      { canonical: 'M', numeric: '40', display: 'M (40)' },
+                      { canonical: 'L', numeric: '42', display: 'L (42)' },
+                      { canonical: 'XL', numeric: '44', display: 'XL (44)' },
+                      { canonical: '2XL', numeric: '46', display: '2XL (46)' },
+                      { canonical: '3XL', numeric: '48', display: '3XL (48)' },
+                      { canonical: '4XL', numeric: '50', display: '4XL (50)' },
+                      { canonical: '5XL', numeric: '52', display: '5XL (52)' },
+                      { canonical: '6XL', numeric: '54', display: '6XL (54)' },
+                      { canonical: '7XL', numeric: '56', display: '7XL (56)' }
+                    ];
+              %>
+              <div id="sm-bulk-picker" style="margin-bottom:10px;padding:10px 12px;background:#FFF;border:1px solid #CBD5E1;border-radius:8px">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+                  <strong style="font-size:12px;color:var(--admin-navy)">Multi-Select Standard Sizes (XS–7XL — Bulk Add):</strong>
+                  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                    <button type="button" id="btn-sm-bulk-select-all" class="btn ghost small" style="padding:3px 10px;font-size:11.5px">Select All</button>
+                    <button type="button" id="btn-sm-bulk-clear-all" class="btn ghost small" style="padding:3px 10px;font-size:11.5px">Clear All</button>
+                    <button type="button" id="btn-sm-add-selected" class="btn primary small" style="padding:4px 12px;font-size:11.5px">Add Selected Sizes</button>
+                  </div>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px">
+                  <% _bulkShirtDefaults.forEach(entry => { %>
+                    <div class="sm-bulk-item" data-bulk-alpha="<%= entry.canonical %>" data-default-numeric="<%= entry.numeric %>" style="border:1px solid #E2E8F0;border-radius:6px;padding:8px;background:#F8FAFC;display:flex;flex-direction:column;gap:5px">
+                      <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12.5px;font-weight:700;color:var(--admin-navy);margin:0;cursor:pointer">
+                        <span style="display:inline-flex;align-items:center;gap:6px">
+                          <input type="checkbox" class="sm-bulk-check" value="<%= entry.canonical %>" data-default-numeric="<%= entry.numeric %>">
+                          <span><%= entry.canonical === '2XL' ? '2XL / XXL' : entry.canonical %></span>
+                        </span>
+                        <span class="sm-bulk-added-badge" style="display:none;font-size:10px;font-weight:700;color:#475569;background:#E2E8F0;padding:1px 6px;border-radius:10px">Added</span>
+                      </label>
+                      <div style="display:flex;gap:4px;align-items:center">
+                        <input type="text" class="sm-bulk-numeric" value="" placeholder="<%= entry.numeric %>" maxlength="40" aria-label="<%= entry.canonical %> numeric size" style="width:100%;min-width:0;padding:4px 6px;border:1px solid #CBD5E1;border-radius:4px;font-size:12px">
+                        <button type="button" class="btn ghost small sm-bulk-reset" title="Reset <%= entry.canonical %> to default (<%= entry.numeric %>)" style="padding:2px 6px;font-size:10.5px;white-space:nowrap">Reset to Default</button>
+                      </div>
+                    </div>
+                  <% }); %>
+                </div>
+              </div>
+
+              <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;padding:10px 12px;background:#FFF;border:1px dashed #CBD5E1;border-radius:8px">
+                <strong style="font-size:12px;color:var(--admin-navy)">Custom / Single Size Entry (For unknown labels or manual entry):</strong>
+                <div style="display:flex;flex-direction:column;gap:6px;max-width:320px">
+                  <label style="font-size:11.5px;font-weight:600;color:#475569;margin:0">
+                    Alphabetic / Commercial Size
+                    <input type="text" id="sm-new-alpha" list="sm-alpha-defaults" placeholder="Enter or select (e.g. XS, M, XXL, 32, 4Y)" maxlength="40" style="display:block;width:100%;margin-top:3px;padding:6px 8px;border:1px solid #CBD5E1;border-radius:6px;font-size:12.5px">
+                  </label>
+                  <label style="font-size:11.5px;font-weight:600;color:#475569;margin:0">
+                    Numeric Pattern Size (Editable Override)
+                    <div style="display:flex;gap:6px;align-items:center;margin-top:3px">
+                      <input type="text" id="sm-new-numeric" placeholder="Auto-filled for XS–7XL or enter manually" maxlength="40" style="flex:1;padding:6px 8px;border:1px solid #CBD5E1;border-radius:6px;font-size:12.5px">
+                      <button type="button" id="btn-sm-reset-new-numeric" class="btn ghost small" style="font-size:11.5px;white-space:nowrap">Reset to Default</button>
+                    </div>
+                  </label>
+                  <div id="sm-new-numeric-hint" style="font-size:11px;color:#64748B">Enter or select a standard size (XS–7XL) to auto-fill numeric ID, or enter custom mapping for any label.</div>
+                </div>
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                  <input type="text" id="sm-new-aliases" placeholder="Aliases (optional, e.g. XXL)" maxlength="100" style="width:180px;padding:5px 8px;border:1px solid #CBD5E1;border-radius:6px;font-size:12px">
+                  <button type="button" id="btn-sm-add-size" class="btn ghost small" style="font-size:12px">+ Add Size</button>
+                </div>
               </div>
               <div id="sm-inline-error" style="display:none;color:#DC2626;font-size:12px;margin-bottom:8px"></div>
 
@@ -2230,7 +2307,96 @@
     const jsonInput = document.getElementById('size-configs-json-input');
     const availInput = document.querySelector('input[name="available_sizes"]');
     const errEl = document.getElementById('sm-inline-error');
+    const newAlphaInput = document.getElementById('sm-new-alpha');
+    const newNumericInput = document.getElementById('sm-new-numeric');
+    const newAliasesInput = document.getElementById('sm-new-aliases');
+    const newNumericHint = document.getElementById('sm-new-numeric-hint');
+    const uploadSizeSelect = document.getElementById('pattern-upload-size');
     if (!tbody || !jsonInput || !availInput) return;
+
+    const DEFAULT_NUMERIC_MAP = <%- JSON.stringify(
+      (typeof dualSizes !== 'undefined' && dualSizes.DEFAULT_ALPHA_NUMERIC_MAP)
+        ? dualSizes.DEFAULT_ALPHA_NUMERIC_MAP
+        : { xs: '38', s: '39', m: '40', l: '42', xl: '44', '2xl': '46', xxl: '46', '2xl / xxl': '46', '2xl/xxl': '46', '3xl': '48', '4xl': '50', '5xl': '52', '6xl': '54', '7xl': '56' }
+    ) %>;
+
+    function getDefaultNumeric(alpha) {
+      const clean = String(alpha || '').trim().toLowerCase();
+      return DEFAULT_NUMERIC_MAP[clean] || '';
+    }
+
+    function commercialVariantKey(label) {
+      const clean = String(label || '').trim().toLowerCase();
+      if (clean === 'xxl' || clean === '2xl / xxl' || clean === '2xl/xxl') return '2xl';
+      return clean;
+    }
+
+    function formatDisplayLabel(alpha, numeric) {
+      const a = String(alpha || '').trim();
+      const n = String(numeric || '').trim();
+      return a && n && a.toLowerCase() !== n.toLowerCase() ? `${a} (${n})` : (a || n);
+    }
+
+    function updateNewNumericPreview() {
+      if (!newAlphaInput || !newNumericInput) return;
+      const alpha = newAlphaInput.value.trim();
+      const defNum = getDefaultNumeric(alpha);
+      if (newNumericInput.dataset.manualOverride !== '1') {
+        newNumericInput.value = defNum;
+        if (newNumericHint) {
+          newNumericHint.textContent = defNum
+            ? `Auto-mapped ${alpha.toUpperCase()} = ${defNum}. Edit field above for custom override.`
+            : alpha
+              ? `No default mapping for "${alpha}". Enter numeric pattern size manually.`
+              : 'Enter or select a standard size (XS–7XL) to auto-fill numeric ID, or enter custom mapping for any label.';
+        }
+      } else if (newNumericHint) {
+        newNumericHint.textContent = defNum
+          ? `Custom override "${newNumericInput.value.trim()}" (default for ${alpha.toUpperCase()}: ${defNum}).`
+          : 'Manual numeric entry active.';
+      }
+      if (newAliasesInput && newAliasesInput.dataset.manualOverride !== '1') {
+        const clean = alpha.toLowerCase();
+        newAliasesInput.value = clean === '2xl' ? 'XXL' : clean === 'xxl' ? '2XL' : '';
+      }
+    }
+
+    if (newAlphaInput) {
+      newAlphaInput.addEventListener('input', updateNewNumericPreview);
+      newAlphaInput.addEventListener('change', updateNewNumericPreview);
+    }
+    if (newNumericInput) {
+      newNumericInput.addEventListener('input', () => {
+        const defNum = getDefaultNumeric(newAlphaInput?.value);
+        const cur = newNumericInput.value.trim();
+        newNumericInput.dataset.manualOverride = (cur && cur !== defNum) || (!defNum && cur) ? '1' : '';
+        updateNewNumericPreview();
+      });
+    }
+    if (newAliasesInput) {
+      newAliasesInput.addEventListener('input', () => {
+        newAliasesInput.dataset.manualOverride = newAliasesInput.value.trim() ? '1' : '';
+      });
+    }
+    document.getElementById('btn-sm-reset-new-numeric')?.addEventListener('click', () => {
+      if (!newNumericInput) return;
+      newNumericInput.dataset.manualOverride = '';
+      if (newAliasesInput) newAliasesInput.dataset.manualOverride = '';
+      updateNewNumericPreview();
+    });
+
+    function markRowOverrideState(tr) {
+      const alpha = tr.querySelector('.sm-alpha')?.value.trim() || '';
+      const numeric = tr.querySelector('.sm-numeric')?.value.trim() || '';
+      const defNum = getDefaultNumeric(alpha);
+      if (numeric && numeric !== defNum) {
+        tr.dataset.manualOverride = '1';
+      } else {
+        tr.dataset.manualOverride = '';
+        tr.dataset.autoNumeric = defNum;
+      }
+    }
+    tbody.querySelectorAll('tr.size-manager-row').forEach(markRowOverrideState);
 
     function readRows() {
       return Array.from(tbody.querySelectorAll('tr.size-manager-row')).map((tr, idx) => {
@@ -2243,6 +2409,47 @@
       }).filter(r => r.alpha);
     }
 
+    function syncBulkPicker(rows) {
+      const existingVariants = new Set();
+      for (const r of rows) {
+        existingVariants.add(commercialVariantKey(r.alpha));
+        for (const a of (r.aliases || [])) existingVariants.add(commercialVariantKey(a));
+      }
+      document.querySelectorAll('#sm-bulk-picker .sm-bulk-item').forEach(item => {
+        const alpha = item.dataset.bulkAlpha || '';
+        const defNum = item.dataset.defaultNumeric || '';
+        const variant = commercialVariantKey(alpha);
+        const cb = item.querySelector('.sm-bulk-check');
+        const numInput = item.querySelector('.sm-bulk-numeric');
+        const resetBtn = item.querySelector('.sm-bulk-reset');
+        const badge = item.querySelector('.sm-bulk-added-badge');
+        const alreadyAdded = existingVariants.has(variant);
+        if (cb) {
+          cb.disabled = alreadyAdded;
+          if (alreadyAdded) cb.checked = false;
+        }
+        if (numInput) {
+          numInput.disabled = alreadyAdded;
+          if (alreadyAdded) {
+            const existingRow = rows.find(r =>
+              commercialVariantKey(r.alpha) === variant ||
+              (r.aliases || []).some(a => commercialVariantKey(a) === variant)
+            );
+            numInput.value = existingRow?.numeric || defNum;
+            numInput.dataset.manualOverride = '';
+          } else if (cb && cb.checked && numInput.dataset.manualOverride !== '1' && !numInput.value.trim()) {
+            numInput.value = defNum;
+          }
+        }
+        if (resetBtn) resetBtn.disabled = alreadyAdded;
+        if (badge) {
+          badge.style.display = alreadyAdded ? 'inline-block' : 'none';
+          badge.textContent = 'Added';
+        }
+        item.style.opacity = alreadyAdded ? '0.68' : '1';
+      });
+    }
+
     function syncOutputs(fromTable = true) {
       const rows = readRows().sort((a, b) => a.order - b.order);
       if (rows.length > 0 || fromTable) {
@@ -2251,13 +2458,30 @@
           availInput.value = rows.filter(r => r.enabled).map(r => r.alpha).join(', ');
         }
       }
-      const enabledSet = new Set(rows.filter(r => r.enabled).map(r => r.alpha.toLowerCase()));
+      const enabledSet = new Set(rows.filter(r => r.enabled).map(r => commercialVariantKey(r.alpha)));
       document.querySelectorAll('.shirt-size-choice').forEach(cb => {
-        cb.checked = enabledSet.has(cb.value.toLowerCase());
+        cb.checked = enabledSet.has(commercialVariantKey(cb.value));
       });
+      syncBulkPicker(rows);
+      if (uploadSizeSelect && rows.length > 0) {
+        const rowMap = new Map(rows.map(r => [r.alpha.toLowerCase(), r]));
+        Array.from(uploadSizeSelect.options).forEach(opt => {
+          if (!opt.value) return;
+          const match = rowMap.get(opt.value.toLowerCase());
+          if (match) opt.textContent = formatDisplayLabel(match.alpha, match.numeric);
+        });
+        for (const r of rows) {
+          if (!Array.from(uploadSizeSelect.options).some(opt => opt.value.toLowerCase() === r.alpha.toLowerCase())) {
+            const opt = document.createElement('option');
+            opt.value = r.alpha;
+            opt.textContent = formatDisplayLabel(r.alpha, r.numeric);
+            uploadSizeSelect.appendChild(opt);
+          }
+        }
+      }
     }
 
-    function addSizeRow({ alpha, numeric = '', aliases = [], enabled = true }) {
+    function addSizeRow({ alpha, numeric = '', aliases = [], enabled = true }, skipSync = false) {
       const tr = document.createElement('tr');
       tr.className = 'size-manager-row';
       tr.dataset.locked = '0';
@@ -2265,25 +2489,68 @@
       const nextOrder = tbody.querySelectorAll('tr.size-manager-row').length + 1;
       tr.innerHTML =
         '<td style="padding:6px 8px"><input type="checkbox" class="sm-enabled"></td>' +
-        '<td style="padding:6px 8px"><input type="text" class="sm-alpha" maxlength="40" style="width:72px;padding:4px 6px;border:1px solid #CBD5E1;border-radius:4px;font-weight:700"></td>' +
+        '<td style="padding:6px 8px"><input type="text" class="sm-alpha" list="sm-alpha-defaults" maxlength="40" style="width:72px;padding:4px 6px;border:1px solid #CBD5E1;border-radius:4px;font-weight:700"></td>' +
         '<td style="padding:6px 8px"><input type="text" class="sm-numeric" maxlength="40" placeholder="opt." style="width:68px;padding:4px 6px;border:1px solid #CBD5E1;border-radius:4px"></td>' +
         '<td style="padding:6px 8px"><input type="text" class="sm-aliases" maxlength="120" placeholder="e.g. XXL" style="width:88px;padding:4px 6px;border:1px solid #CBD5E1;border-radius:4px"></td>' +
         '<td style="padding:6px 8px"><input type="number" class="sm-order" style="width:54px;padding:4px 6px;border:1px solid #CBD5E1;border-radius:4px"></td>' +
         '<td style="padding:6px 8px;font-size:11px;color:#475569">None uploaded</td>' +
-        '<td style="padding:6px 8px"><button type="button" class="btn ghost small sm-remove-btn" style="padding:2px 8px;font-size:11px;color:#DC2626">Remove</button></td>';
+        '<td style="padding:6px 8px;white-space:nowrap">' +
+          '<button type="button" class="btn ghost small sm-reset-btn" title="Reset numeric ID to default mapping" style="padding:2px 6px;font-size:11px;margin-right:4px">Reset</button>' +
+          '<button type="button" class="btn ghost small sm-remove-btn" style="padding:2px 8px;font-size:11px;color:#DC2626">Remove</button>' +
+        '</td>';
       tr.querySelector('.sm-enabled').checked = enabled;
-      tr.querySelector('.sm-alpha').value = alpha;
+      const alphaEl = tr.querySelector('.sm-alpha');
+      alphaEl.value = alpha;
+      alphaEl.setAttribute('value', alpha);
       tr.querySelector('.sm-numeric').value = numeric;
       tr.querySelector('.sm-aliases').value = Array.isArray(aliases) ? aliases.join(', ') : String(aliases || '');
       tr.querySelector('.sm-order').value = String(nextOrder);
+      markRowOverrideState(tr);
       tbody.appendChild(tr);
-      syncOutputs(true);
+      if (!skipSync) syncOutputs(true);
       return tr;
     }
 
-    tbody.addEventListener('input', () => syncOutputs(true));
+    tbody.addEventListener('input', e => {
+      const tr = e.target.closest('tr.size-manager-row');
+      if (tr) {
+        if (e.target.classList.contains('sm-alpha')) {
+          const alphaVal = e.target.value.trim();
+          const defNum = getDefaultNumeric(alphaVal);
+          const numInput = tr.querySelector('.sm-numeric');
+          if (numInput && tr.dataset.manualOverride !== '1') {
+            numInput.value = defNum;
+            tr.dataset.autoNumeric = defNum;
+          }
+        } else if (e.target.classList.contains('sm-numeric')) {
+          const alphaVal = tr.querySelector('.sm-alpha')?.value.trim() || '';
+          const defNum = getDefaultNumeric(alphaVal);
+          const cur = e.target.value.trim();
+          tr.dataset.manualOverride = (cur && cur !== defNum) || (!defNum && cur) ? '1' : '';
+        }
+      }
+      syncOutputs(true);
+    });
     tbody.addEventListener('change', () => syncOutputs(true));
     tbody.addEventListener('click', e => {
+      const resetBtn = e.target.closest('.sm-reset-btn');
+      if (resetBtn) {
+        const tr = resetBtn.closest('tr.size-manager-row');
+        if (!tr) return;
+        const alpha = tr.querySelector('.sm-alpha')?.value.trim() || '';
+        const defNum = getDefaultNumeric(alpha);
+        const numInput = tr.querySelector('.sm-numeric');
+        if (!defNum) {
+          if (errEl) { errEl.style.display = 'block'; errEl.textContent = `No default numeric mapping for "${alpha}". Enter a custom numeric size directly.`; }
+          return;
+        }
+        if (errEl) errEl.style.display = 'none';
+        if (numInput) numInput.value = defNum;
+        tr.dataset.manualOverride = '';
+        tr.dataset.autoNumeric = defNum;
+        syncOutputs(true);
+        return;
+      }
       const btn = e.target.closest('.sm-remove-btn');
       if (!btn) return;
       const tr = btn.closest('tr.size-manager-row');
@@ -2293,45 +2560,194 @@
       }
     });
 
+    document.getElementById('btn-sm-reset-defaults')?.addEventListener('click', () => {
+      tbody.querySelectorAll('tr.size-manager-row').forEach(tr => {
+        const alpha = tr.querySelector('.sm-alpha')?.value.trim() || '';
+        const defNum = getDefaultNumeric(alpha);
+        if (defNum) {
+          const numInput = tr.querySelector('.sm-numeric');
+          if (numInput) numInput.value = defNum;
+          tr.dataset.manualOverride = '';
+          tr.dataset.autoNumeric = defNum;
+        }
+      });
+      if (newNumericInput) {
+        newNumericInput.dataset.manualOverride = '';
+        updateNewNumericPreview();
+      }
+      if (errEl) errEl.style.display = 'none';
+      syncOutputs(true);
+    });
+
     document.querySelectorAll('.shirt-size-choice').forEach(cb => {
       cb.addEventListener('change', () => {
         const alpha = cb.value;
-        const numeric = cb.dataset.numeric || '';
+        const numeric = cb.dataset.numeric || getDefaultNumeric(alpha);
         const existing = Array.from(tbody.querySelectorAll('tr.size-manager-row')).find(tr =>
-          (tr.querySelector('.sm-alpha')?.value || '').trim().toLowerCase() === alpha.toLowerCase()
+          commercialVariantKey(tr.querySelector('.sm-alpha')?.value) === commercialVariantKey(alpha)
         );
         if (existing) {
           existing.querySelector('.sm-enabled').checked = cb.checked;
         } else if (cb.checked) {
-          addSizeRow({ alpha, numeric, aliases: alpha === '2XL' ? ['XXL'] : [], enabled: true });
+          addSizeRow({ alpha, numeric, aliases: commercialVariantKey(alpha) === '2xl' ? ['XXL'] : [], enabled: true });
         }
         syncOutputs(true);
       });
     });
 
     document.getElementById('btn-sm-add-size')?.addEventListener('click', () => {
-      const alpha = document.getElementById('sm-new-alpha')?.value.trim() || '';
-      const numeric = document.getElementById('sm-new-numeric')?.value.trim() || '';
-      const aliasesRaw = document.getElementById('sm-new-aliases')?.value.trim() || '';
+      const alpha = newAlphaInput?.value.trim() || '';
+      const defNum = getDefaultNumeric(alpha);
+      const rawNumeric = newNumericInput?.value.trim() || '';
+      const numeric = rawNumeric || (newNumericInput?.dataset.manualOverride === '1' ? '' : defNum);
+      const aliasesRaw = newAliasesInput?.value.trim() || '';
       if (!alpha) {
         if (errEl) { errEl.style.display = 'block'; errEl.textContent = 'Enter a size label before adding.'; }
         return;
       }
-      const exists = readRows().some(r => r.alpha.toLowerCase() === alpha.toLowerCase());
-      if (exists) {
-        if (errEl) { errEl.style.display = 'block'; errEl.textContent = 'Size "' + alpha + '" already exists.'; }
+      const alphaVariant = commercialVariantKey(alpha);
+      const rows = readRows();
+      const duplicateAlpha = rows.some(r =>
+        commercialVariantKey(r.alpha) === alphaVariant ||
+        r.aliases.some(a => commercialVariantKey(a) === alphaVariant)
+      );
+      if (duplicateAlpha) {
+        if (errEl) { errEl.style.display = 'block'; errEl.textContent = 'Size "' + alpha + '" (or its equivalent variant) already exists.'; }
+        return;
+      }
+      if (numeric && rows.some(r => r.numeric && r.numeric.toLowerCase() === numeric.toLowerCase())) {
+        if (errEl) { errEl.style.display = 'block'; errEl.textContent = 'Numeric pattern size "' + numeric + '" is already assigned to another size.'; }
         return;
       }
       if (errEl) errEl.style.display = 'none';
-      addSizeRow({ alpha, numeric, aliases: aliasesRaw ? aliasesRaw.split(',').map(s => s.trim()).filter(Boolean) : [], enabled: true });
-      document.getElementById('sm-new-alpha').value = '';
-      document.getElementById('sm-new-numeric').value = '';
-      document.getElementById('sm-new-aliases').value = '';
+      const defaultAliases = alphaVariant === '2xl'
+        ? [alpha.toLowerCase() === 'xxl' ? '2XL' : 'XXL']
+        : [];
+      const aliases = aliasesRaw ? aliasesRaw.split(',').map(s => s.trim()).filter(Boolean) : defaultAliases;
+      addSizeRow({ alpha, numeric, aliases, enabled: true });
+      if (newAlphaInput) newAlphaInput.value = '';
+      if (newNumericInput) { newNumericInput.value = ''; newNumericInput.dataset.manualOverride = ''; }
+      if (newAliasesInput) { newAliasesInput.value = ''; newAliasesInput.dataset.manualOverride = ''; }
+      updateNewNumericPreview();
     });
 
-    // Sync initial loaded table cleanly without overwriting explicit available_sizes if empty
+    document.querySelectorAll('#sm-bulk-picker .sm-bulk-item').forEach(item => {
+      const defNum = item.dataset.defaultNumeric || '';
+      const cb = item.querySelector('.sm-bulk-check');
+      const numInput = item.querySelector('.sm-bulk-numeric');
+      const resetBtn = item.querySelector('.sm-bulk-reset');
+      if (cb && numInput) {
+        cb.addEventListener('change', () => {
+          if (cb.checked && numInput.dataset.manualOverride !== '1' && !numInput.value.trim()) {
+            numInput.value = defNum;
+          } else if (!cb.checked && numInput.dataset.manualOverride !== '1') {
+            numInput.value = '';
+          }
+        });
+      }
+      if (numInput) {
+        numInput.addEventListener('input', () => {
+          const cur = numInput.value.trim();
+          numInput.dataset.manualOverride = (cur && cur !== defNum) || (!defNum && cur) ? '1' : '';
+        });
+      }
+      if (resetBtn && numInput) {
+        resetBtn.addEventListener('click', () => {
+          numInput.dataset.manualOverride = '';
+          numInput.value = cb && cb.checked ? defNum : defNum;
+          if (errEl) errEl.style.display = 'none';
+        });
+      }
+    });
+
+    document.getElementById('btn-sm-bulk-select-all')?.addEventListener('click', () => {
+      document.querySelectorAll('#sm-bulk-picker .sm-bulk-item').forEach(item => {
+        const defNum = item.dataset.defaultNumeric || '';
+        const cb = item.querySelector('.sm-bulk-check');
+        const numInput = item.querySelector('.sm-bulk-numeric');
+        if (cb && !cb.disabled) {
+          cb.checked = true;
+          if (numInput && numInput.dataset.manualOverride !== '1') {
+            numInput.value = defNum;
+          }
+        }
+      });
+      if (errEl) errEl.style.display = 'none';
+    });
+
+    document.getElementById('btn-sm-bulk-clear-all')?.addEventListener('click', () => {
+      document.querySelectorAll('#sm-bulk-picker .sm-bulk-item').forEach(item => {
+        const cb = item.querySelector('.sm-bulk-check');
+        const numInput = item.querySelector('.sm-bulk-numeric');
+        if (cb && !cb.disabled) {
+          cb.checked = false;
+          if (numInput) {
+            numInput.value = '';
+            numInput.dataset.manualOverride = '';
+          }
+        }
+      });
+      if (errEl) errEl.style.display = 'none';
+    });
+
+    document.getElementById('btn-sm-add-selected')?.addEventListener('click', () => {
+      const existingRows = readRows();
+      const existingVariants = new Set();
+      const existingNumerics = new Set();
+      for (const r of existingRows) {
+        existingVariants.add(commercialVariantKey(r.alpha));
+        for (const a of (r.aliases || [])) existingVariants.add(commercialVariantKey(a));
+        if (r.numeric) existingNumerics.add(r.numeric.toLowerCase());
+      }
+
+      const selected = [];
+      const batchNumerics = new Set();
+      for (const item of document.querySelectorAll('#sm-bulk-picker .sm-bulk-item')) {
+        const cb = item.querySelector('.sm-bulk-check');
+        if (!cb || cb.disabled || !cb.checked) continue;
+        const alpha = item.dataset.bulkAlpha || cb.value || '';
+        const defNum = item.dataset.defaultNumeric || '';
+        const numInput = item.querySelector('.sm-bulk-numeric');
+        const rawNum = numInput ? numInput.value.trim() : '';
+        const numeric = rawNum || (numInput?.dataset.manualOverride === '1' ? '' : defNum);
+        const variant = commercialVariantKey(alpha);
+        if (existingVariants.has(variant)) {
+          if (errEl) { errEl.style.display = 'block'; errEl.textContent = `Size "${alpha}" (or equivalent variant) is already added.`; }
+          return;
+        }
+        if (numeric) {
+          const numKey = numeric.toLowerCase();
+          if (existingNumerics.has(numKey) || batchNumerics.has(numKey)) {
+            if (errEl) { errEl.style.display = 'block'; errEl.textContent = `Duplicate numeric pattern size "${numeric}" cannot be assigned to multiple sizes.`; }
+            return;
+          }
+          batchNumerics.add(numKey);
+        }
+        selected.push({
+          alpha,
+          numeric,
+          aliases: variant === '2xl' && !existingVariants.has('xxl') ? ['XXL'] : [],
+          enabled: true
+        });
+      }
+
+      if (!selected.length) {
+        if (errEl) { errEl.style.display = 'block'; errEl.textContent = 'Select at least one standard size before clicking Add Selected Sizes.'; }
+        return;
+      }
+
+      if (errEl) errEl.style.display = 'none';
+      for (const entry of selected) {
+        addSizeRow(entry, true);
+      }
+      syncOutputs(true);
+    });
+
+    // Sync initial loaded table cleanly without overwriting explicit custom mappings
     if (tbody.querySelectorAll('tr.size-manager-row').length > 0) {
       syncOutputs(false);
+    } else {
+      syncBulkPicker([]);
     }
 
   })();

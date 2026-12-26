@@ -48,6 +48,9 @@ const ProductSchema = new Schema({
   seo_description: {type:String,maxlength:320,default:''},
   amazon_listing_url: {type:String,default:'',validate:value=>!value || require('../../services/productMetadata').amazonUrl(value)},
   base_price: { type: Number, default: 0, min: 0, max: 1000000 },
+  digital_tier_enabled: { type: Boolean, default: false },
+  large_size_digital_price: { type: Number, default: null, min: 0, max: 1000000 },
+  digital_size_prices: { type: [new Schema({ size: String, price: { type: Number, min: 0, max: 1000000 } }, { _id: false })], default: [] },
   format_pricing: {
     type: new Schema({
       dxf: { type: Number, default: 0, min: 0, max: 1000000 },
@@ -61,6 +64,9 @@ const ProductSchema = new Schema({
   },
   tech_pack_price: { type: Number, default: 0, min: 0, max: 1000000 },
   mini_marker_price: { type: Number, default: null, min: 0, max: 1000000 },
+  mini_marker_included_sizes: { type: Number, default: 4, min: 1, max: 20 },
+  measurement_standard_price: { type: Number, default: null, min: 0, max: 1000000 },
+  measurement_large_price: { type: Number, default: null, min: 0, max: 1000000 },
   stripes_marker_price: { type: Number, default: null, min: 0, max: 1000000 },
   checks_marker_price: { type: Number, default: null, min: 0, max: 1000000 },
   custom_marker_price: { type: Number, default: null, min: 0, max: 1000000 },
@@ -75,6 +81,7 @@ const ProductSchema = new Schema({
   size_chart_visible: { type: Boolean, default: true },
   additional_size_price: { type: Number, default: 0, min: 0, max: 1000000 },
   physical_price: { type: Number, default: 0, min: 0, max: 1000000 },
+  large_size_physical_price: { type: Number, default: null, min: 0, max: 1000000 },
   trial_price: { type: Number, default: 0, min: 0, max: 1000000 },
   images: { type: [String], default: [] },
   finished_garment_images: { type: [String], default: [] },

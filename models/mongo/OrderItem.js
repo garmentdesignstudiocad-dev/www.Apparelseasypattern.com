@@ -10,6 +10,7 @@ const OrderItemSchema = new Schema({
   selected_formats: {type:[String],default:[]},
   selected_sizes: {type:[String],default:[]},
   physical_sizes: {type:[String],default:[]},
+  mini_marker_sizes: {type:[String],default:[]},
   additional_size_price:Number,
   product_id: { type: Schema.Types.ObjectId, ref: 'Product', required: true },
   selected_files: { type: [Schema.Types.Mixed], default: [] },

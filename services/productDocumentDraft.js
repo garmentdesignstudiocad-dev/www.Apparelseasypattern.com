@@ -108,7 +108,7 @@ async function stage(productId, body, file) {
   };
 }
 
-async function publish(product, { syncTechPackPrice = false } = {}) {
+async function publish(product, { syncTechPackPrice = false, syncMeasurementPrice = false } = {}) {
   const dual = require('./dualSizeService');
   const hasPerSizeDigital = Boolean(product.digital_file_map?.length) || (product.editor_documents || []).some(d => d.pattern);
   const usesMappedDigital = (dual.isShirt(product) || dual.hasExplicitConfigs(product)) && (hasPerSizeDigital || !product.digital_file);
@@ -134,9 +134,16 @@ async function publish(product, { syncTechPackPrice = false } = {}) {
       product.digital_file_map = [...(product.digital_file_map || []).filter(item => item.format !== entry.format || !require('./dualSizeService').isSizeMatch(item.size, entry.size, entry.format, product)), { format: entry.format, size: entry.size, file: entry.file, original_name: entry.original_name }];
     } else {
       const purpose = /^techpack(?:_|$)/.test(entry.format) ? 'tech_pack' : 'specs';
+      const isMeas = entry.format === 'measurement' || entry.format === 'measurement_pdf';
+      const defaultPrice = purpose === 'tech_pack'
+        ? Number(product.tech_pack_price || 0)
+        : (isMeas && product.measurement_standard_price != null ? Number(product.measurement_standard_price) : 0);
       await ProductFile.findOneAndUpdate({ product_id: product._id, upload_slot: entry.format }, {
         $set: { file_name: entry.original_name, file_type: entry.file_type, purpose, digital_file: entry.file, active: true },
-        $setOnInsert: { file_price: purpose === 'tech_pack' ? Number(product.tech_pack_price || 0) : 0 }
+        $setOnInsert: {
+          file_price: defaultPrice,
+          ...(isMeas && product.measurement_large_price != null ? { large_size_file_price: Number(product.measurement_large_price), price_per_selected_size: true } : {})
+        }
       }, { upsert: true, runValidators: true });
     }
   }
@@ -146,6 +153,14 @@ async function publish(product, { syncTechPackPrice = false } = {}) {
       { upload_slot: { $in: ['techpack', 'techpack_pdf', 'techpack_zip'] } },
       { purpose: 'tech_pack', upload_slot: { $exists: false } }
     ] }, { $set: { file_price: product.tech_pack_price } }, { runValidators: true });
+  }
+  if (syncMeasurementPrice && product.measurement_standard_price != null) {
+    const measSet = { file_price: Number(product.measurement_standard_price), price_per_selected_size: true };
+    if (product.measurement_large_price != null) measSet.large_size_file_price = Number(product.measurement_large_price);
+    await ProductFile.updateMany({ product_id: product._id, $or: [
+      { upload_slot: { $in: ['measurement', 'measurement_pdf'] } },
+      { purpose: 'specs', upload_slot: { $exists: false } }
+    ] }, { $set: measSet }, { runValidators: true });
   }
   product.editor_documents = undefined;
 }

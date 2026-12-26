@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title><%= title %></title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+  <%- include('../partials/admin_header') %>
+  <main class="container section">
+    <section class="admin-hero">
+      <div>
+        <p class="eyebrow">Promotional Eligibility &amp; Verification</p>
+        <h1><%= title %></h1>
+        <p class="muted">Configure Option A (First-Time Verified 24h Claim) &amp; Option B (Paid Order &ge; ₹2,000 Purchase Benefit), eligible products/sizes, courier charges, and inspect customer claim statuses.</p>
+      </div>
+    </section>
+
+    <% if (message) { %>
+      <div class="alert <%= messageType === 'error' ? 'alert-danger' : '' %>"><%= message %></div>
+    <% } %>
+
+    <section class="card" style="margin-bottom:24px;">
+      <div class="card-body">
+        <h2 style="margin-top:0;">Free Claim Eligibility Rules</h2>
+        <form method="post" action="/admin/free-claims/settings" class="admin-settings-grid">
+          <label class="full">
+            <span>
+              <input type="checkbox" name="enabled" <%= settings.enabled !== false ? 'checked' : '' %>>
+              <strong>Enable Free Printed Pattern Claim System</strong>
+            </span>
+          </label>
+          <label class="full">
+            <span>
+              <input type="checkbox" name="require_verification" <%= settings.require_verification !== false ? 'checked' : '' %>>
+              Require both verified Email OTP and verified Mobile OTP for Option A
+            </span>
+          </label>
+          <label>
+            Minimum Purchase Amount for Option B (₹)
+            <input type="number" name="minimum_purchase_amount" min="0" step="1" value="<%= settings.minimum_purchase_amount ?? 2000 %>" required>
+          </label>
+          <label>
+            Option A Claim Validity From First Activation (Hours)
+            <input type="number" name="claim_expiry_hours" min="1" max="720" step="1" value="<%= settings.claim_expiry_hours ?? 24 %>" required>
+          </label>
+          <label>
+            Free Sample Courier Charge (₹)
+            <input type="number" name="free_sample_courier_charge" min="0" step="1" value="<%= settings.free_sample_courier_charge ?? 0 %>" required>
+          </label>
+          <label class="full">
+            Eligible Free Sizes (comma-separated, leave blank to allow any active product size)
+            <input type="text" name="eligible_sizes" value="<%= (settings.eligible_sizes || []).join(', ') %>" placeholder="XS, S, M, L, XL, 2XL">
+          </label>
+          <div class="full">
+            <strong style="display:block;margin-bottom:6px;">Eligible Free Products (uncheck all to allow all active published products)</strong>
+            <div style="display:flex;gap:12px;flex-wrap:wrap;">
+              <% products.forEach(p => { %>
+                <% const selected = (settings.eligible_product_ids || []).some(id => String(id) === String(p._id)); %>
+                <label style="display:inline-flex;align-items:center;gap:6px;background:#F8FAFC;border:1px solid #CBD5E1;padding:6px 10px;border-radius:6px;">
+                  <input type="checkbox" name="eligible_product_ids" value="<%= p._id %>" <%= selected ? 'checked' : '' %>>
+                  <span><%= p.name %> (<%= p.active && p.status !== 'draft' ? 'Published' : 'Draft/Inactive' %>)</span>
+                </label>
+              <% }) %>
+            </div>
+          </div>
+          <div class="full" style="margin-top:8px;">
+            <button type="submit" class="btn primary">Save Free Claim Settings</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-body">
+        <h2 style="margin-top:0;">Submitted Free Claims (<%= claims.length %>)</h2>
+        <% if (!claims.length) { %>
+          <p class="muted">No free claims recorded yet.</p>
+        <% } else { %>
+          <div style="overflow-x:auto;">
+            <table style="width:100%;border-collapse:collapse;font-size:13px;">
+              <thead>
+                <tr style="background:#F8FAFC;border-bottom:2px solid #CBD5E1;text-align:left;">
+                  <th style="padding:10px;">Claimant</th>
+                  <th style="padding:10px;">Option</th>
+                  <th style="padding:10px;">Product &amp; Size</th>
+                  <th style="padding:10px;">Verification</th>
+                  <th style="padding:10px;">Delivery Address &amp; Fee</th>
+                  <th style="padding:10px;">Statuses</th>
+                  <th style="padding:10px;">Update</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% claims.forEach(c => { %>
+                  <tr style="border-bottom:1px solid #E2E8F0;">
+                    <td style="padding:10px;">
+                      <strong><%= c.email || c.claim_email || 'Guest' %></strong><br>
+                      <small><%= c.phone %></small>
+                    </td>
+                    <td style="padding:10px;">
+                      <%= c.claim_option === 'purchase_benefit' ? 'Option B (Order)' : (c.claim_option === 'first_time_verified' ? 'Option A (24h Verified)' : 'Legacy Basic') %>
+                    </td>
+                    <td style="padding:10px;">
+                      <strong><%= c.product_name %></strong><br>
+                      Size: <%= c.claimed_size %>
+                    </td>
+                    <td style="padding:10px;">
+                      Email: <strong><%= c.email_verified ? 'Verified' : 'No' %></strong><br>
+                      Phone: <strong><%= c.phone_verified ? 'Verified' : 'No' %></strong>
+                    </td>
+                    <td style="padding:10px;">
+                      <% if (c.delivery_address && c.delivery_address.address) { %>
+                        <%= c.delivery_address.name %>, <%= c.delivery_address.address %>, <%= c.delivery_address.city %>, <%= c.delivery_address.state %> - <%= c.delivery_address.pincode %>
+                      <% } else { %>
+                        <span class="muted">Digital / Legacy</span>
+                      <% } %>
+                      <br><small>Courier: <%= formatCurrency ? formatCurrency(c.courier_charge || 0) : ('₹' + (c.courier_charge || 0)) %></small>
+                    </td>
+                    <td style="padding:10px;">
+                      Claim: <strong><%= c.claim_status || 'approved' %></strong><br>
+                      Delivery: <strong><%= c.delivery_status || 'pending' %></strong>
+                    </td>
+                    <td style="padding:10px;">
+                      <form method="post" action="/admin/free-claims/<%= c._id %>/status" style="display:flex;flex-direction:column;gap:4px;">
+                        <select name="claim_status" style="padding:4px;">
+                          <% ['pending', 'approved', 'fulfilled', 'expired', 'rejected'].forEach(st => { %>
+                            <option value="<%= st %>" <%= (c.claim_status || 'approved') === st ? 'selected' : '' %>><%= st %></option>
+                          <% }) %>
+                        </select>
+                        <select name="delivery_status" style="padding:4px;">
+                          <% ['pending', 'dispatched', 'delivered'].forEach(dst => { %>
+                            <option value="<%= dst %>" <%= (c.delivery_status || 'pending') === dst ? 'selected' : '' %>><%= dst %></option>
+                          <% }) %>
+                        </select>
+                        <button type="submit" class="btn small">Save</button>
+                      </form>
+                    </td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

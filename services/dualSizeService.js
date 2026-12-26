@@ -21,6 +21,19 @@ const SHIRT_DUAL_SIZES = [
 
 const ALL_SHIRT_CANONICAL_SIZES = SHIRT_DUAL_SIZES.map(s => s.canonical);
 
+const EXTENDED_ALPHA_LIST = Object.freeze(['8XL', '9XL', '10XL', '11XL', '12XL']);
+const STANDARD_PRICING_SIZES = new Set(['xs', 's', 'm', 'l', 'xl', '2xl', 'xxl', '38', '39', '40', '42', '44', '46']);
+const EXTENDED_PRICING_SIZES = new Set(['3xl', '4xl', '5xl', '6xl', '7xl', '8xl', '9xl', '10xl', '11xl', '12xl', '48', '50', '52', '54', '56']);
+
+function isExtendedSize(size, product) {
+  const canon = canonicalSize(size, product);
+  const key = commercialVariantKey(canon || size);
+  if (EXTENDED_PRICING_SIZES.has(key)) return true;
+  if (STANDARD_PRICING_SIZES.has(key)) return false;
+  const match = /^(\d{1,2})xl$/i.exec(key);
+  return Boolean(match && Number(match[1]) >= 3);
+}
+
 const DEFAULT_ALPHA_NUMERIC_MAP = Object.freeze(
   SHIRT_DUAL_SIZES.reduce((acc, entry) => {
     acc[entry.alpha.toLowerCase()] = entry.numeric;
@@ -363,6 +376,8 @@ function snapshotSizeLabels(product, sizes = []) {
 module.exports = {
   SHIRT_DUAL_SIZES,
   ALL_SHIRT_CANONICAL_SIZES,
+  EXTENDED_ALPHA_LIST,
+  isExtendedSize,
   DEFAULT_ALPHA_NUMERIC_MAP,
   defaultNumericForAlpha,
   commercialVariantKey,

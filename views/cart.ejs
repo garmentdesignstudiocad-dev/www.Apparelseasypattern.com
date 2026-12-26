@@ -519,8 +519,12 @@
                     <% item.selected_files.forEach(function(f) { %>
                       <% if (f.price_per_selected_size && item.selected_sizes && item.selected_sizes.length) { %>
                         <div class="cart-file-calc" style="font-size:12px;color:var(--slate-500);margin-top:2px;">
-                          <%= f.file_price %> per size × <%= item.selected_sizes.length %> selected sizes × quantity <%= item.quantity || 1 %>
-                          (₹<%= (Number(f.file_price || 0) * item.selected_sizes.length * Number(item.quantity || 1)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) %>)
+                          <% if (f.large_size_file_price != null) { %>
+                            <%= f.file_name %>: ₹<%= Number(f.file_price || 0).toLocaleString('en-IN') %> (XS–2XL) / ₹<%= Number(f.large_size_file_price).toLocaleString('en-IN') %> (3XL–12XL) per size &times; <%= item.selected_sizes.length %> selected sizes &times; quantity <%= item.quantity || 1 %>
+                          <% } else { %>
+                            <%= f.file_price %> per size × <%= item.selected_sizes.length %> selected sizes × quantity <%= item.quantity || 1 %>
+                            (₹<%= (Number(f.file_price || 0) * item.selected_sizes.length * Number(item.quantity || 1)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) %>)
+                          <% } %>
                         </div>
                       <% } %>
                     <% }); %>
@@ -581,10 +585,22 @@
             </strong>
           </div>
 
+          <%
+            const _cartSubtotal = cart.reduce(function(sum, item) { return sum + Number(item.total || 0); }, 0);
+            const _hasPhysical = cart.some(function(item) { return Number(item.physical_quantity || 0) > 0 || Number(item.trial_quantity || 0) > 0; });
+            const _freeThreshold = typeof freeDeliveryThreshold !== 'undefined' ? Number(freeDeliveryThreshold) : 15000;
+            const _freeEnabled = typeof freeDeliveryEnabled === 'undefined' ? true : Boolean(freeDeliveryEnabled);
+            const _freeEligible = _hasPhysical && _freeEnabled && _cartSubtotal > _freeThreshold;
+          %>
           <div class="summary-row">
             <span>Courier Shipping</span>
-            <span>Calculated at checkout</span>
+            <span><%= _freeEligible ? 'FREE across India' : (_hasPhysical ? 'Calculated / Arranged at checkout' : 'Instant Digital') %></span>
           </div>
+          <% if (_freeEnabled && _hasPhysical) { %>
+            <div style="font-size:12px;padding:8px 10px;border-radius:8px;margin-bottom:10px;background:<%= _freeEligible ? '#ECFDF5' : '#FFFBEB' %>;color:<%= _freeEligible ? '#065F46' : '#92400E' %>;border:1px solid <%= _freeEligible ? '#A7F3D0' : '#FDE68A' %>">
+              <%= _freeEligible ? ('Free Delivery unlocked! Orders above ₹' + _freeThreshold.toLocaleString('en-IN') + ' ship free across India.') : ('Add ₹' + Math.max(1, Math.ceil(_freeThreshold + 1 - _cartSubtotal)).toLocaleString('en-IN') + ' more to unlock Free Delivery across India (above ₹' + _freeThreshold.toLocaleString('en-IN') + ').') %>
+            </div>
+          <% } %>
 
           <div class="summary-row">
             <span>GST (<%= typeof gstRate === 'number' ? gstRate : 0 %>%)</span>

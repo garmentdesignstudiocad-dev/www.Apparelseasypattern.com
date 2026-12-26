@@ -24,10 +24,15 @@ function ensureCart(req) {
 router.get('/cart', async (req, res, next) => {
   try {
   const cart = await require('../services/refreshTechPackCart')(ensureCart(req));
+  const DeliverySettings = require('../models/mongo/DeliverySettings');
+  const deliverySettings = await DeliverySettings.findOne({ key: 'default' }).lean() || {};
 
   res.render('cart', {
     title: 'Cart',
-    cart, gstRate: await pricing.taxRate()
+    cart,
+    gstRate: await pricing.taxRate(),
+    freeDeliveryEnabled: deliverySettings.free_delivery_enabled !== false,
+    freeDeliveryThreshold: Number(deliverySettings.free_delivery_threshold ?? 15000)
   });
   } catch(error) { next(error); }
 });
@@ -161,6 +166,7 @@ router.post('/cart/add', async (req, res) => {
       selected_sizes: req.body.selected_sizes || [],
       trial_sizes: req.body.trial_sizes && typeof req.body.trial_sizes === 'object' ? req.body.trial_sizes : null,
       physical_sizes: req.body.physical_sizes || [],
+      mini_marker_sizes: Array.isArray(req.body.mini_marker_sizes) ? req.body.mini_marker_sizes : undefined,
       printable_selected: req.body.printable_selected !== false,
       additional_size_price: Number(product.additional_size_price || 0),
 
@@ -187,6 +193,7 @@ router.post('/cart/add', async (req, res) => {
 
           file_price:
             require('../services/markerOptions').filePrice(product,selectedFiles,file),
+          large_size_file_price: file.large_size_file_price != null ? Number(file.large_size_file_price) : null,
           price_per_selected_size: !require('../services/markerOptions').isMarker(file) && file.price_per_selected_size === true
         })),
 
@@ -341,6 +348,7 @@ router.post('/cart/update', async (req, res) => {
       file_name: file.file_name,
       file_type: file.file_type,
       file_price: require('../services/markerOptions').filePrice(currentProduct,currentFiles,file),
+      large_size_file_price: file.large_size_file_price != null ? Number(file.large_size_file_price) : null,
       price_per_selected_size: !require('../services/markerOptions').isMarker(file) && file.price_per_selected_size === true
     }));
     item.itemUnitTotal = pricing.itemPrice(currentProduct,currentFiles,currentAddons,item).unit;

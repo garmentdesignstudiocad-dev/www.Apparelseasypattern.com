@@ -56,6 +56,10 @@ const OrderSchema = new Schema(
     delivery_charge: {
       type: Number,
     },
+    free_delivery_applied: {
+      type: Boolean,
+      default: false,
+    },
 
     delivery_pincode: {
       type: String,

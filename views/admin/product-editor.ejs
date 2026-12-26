@@ -862,9 +862,9 @@
           </div>
         </header>
 
-        <p>Choose up to 10 gallery photos at once. Photos upload when you Save or Publish. JPEG, PNG or WebP, up to 10 MB each.</p>
+        <p>Choose up to 10 gallery photos at once. Photos upload when you Save or Publish. JPEG, PNG or WebP, up to 100 MB each.</p>
         <section id="option-illustrations"><h2>Product Option Illustrations</h2>
-          <p>JPG, PNG or WebP, up to 10 MB each. Save Draft preserves live images; Publish applies changes. Removal clears only this slot and keeps the original asset.</p>
+          <p>JPG, PNG or WebP, up to 100 MB each. Save Draft preserves live images; Publish applies changes. Removal clears only this slot and keeps the original asset.</p>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px">
           <% const _optionIllustrations = typeof optionIllustrations !== 'undefined' ? optionIllustrations : { resolve: () => ({}), slots: [], slotDetails: {}, isCustomUpload: () => false, versionedUrl: u => u || '' }; const optionImages = _optionIllustrations.resolve(productForm); _optionIllustrations.slots.forEach(([key,label]) => { const currentSrc = _optionIllustrations.versionedUrl ? _optionIllustrations.versionedUrl(optionImages[key], productForm) : optionImages[key]; const isCustom = _optionIllustrations.isCustomUpload ? _optionIllustrations.isCustomUpload(optionImages[key]) : false; const sectionLabel = _optionIllustrations.slotDetails?.[key]?.section || ''; %>
             <div data-option-slot="<%= key %>" style="border:1px solid #E2E8F0;border-radius:8px;padding:12px;background:#FFF;">
@@ -915,7 +915,7 @@
           </label>
           <input type="file" name="product_video" accept="video/mp4,video/webm" style="font-size:13px;margin-bottom:8px">
           <label>Or direct HTTPS MP4/WebM URL<input type="url" name="video_link" data-media-preview="video"></label>
-          <p>Use a 10–15 second finished garment demo. Maximum upload: 100 MB.</p>
+          <p>Use a 10–15 second finished garment demo. Maximum upload: 500 MB.</p>
           <label><input type="checkbox" name="remove_video"> Remove video</label>
           <% if (productForm.video_url) { %>
             <video controls src="<%= productForm.video_url %>" style="max-width:280px;border-radius:8px;display:block"></video>
@@ -1441,9 +1441,14 @@
                 <option value="5XL">5XL (52)</option>
                 <option value="6XL">6XL (54)</option>
                 <option value="7XL">7XL (56)</option>
+                <option value="8XL">8XL</option>
+                <option value="9XL">9XL</option>
+                <option value="10XL">10XL</option>
+                <option value="11XL">11XL</option>
+                <option value="12XL">12XL</option>
               </datalist>
               <%
-                const _bulkShirtDefaults = (_smDual.SHIRT_DUAL_SIZES && _smDual.SHIRT_DUAL_SIZES.length)
+                const _baseShirtDefaults = (_smDual.SHIRT_DUAL_SIZES && _smDual.SHIRT_DUAL_SIZES.length)
                   ? _smDual.SHIRT_DUAL_SIZES
                   : [
                       { canonical: 'XS', numeric: '38', display: 'XS (38)' },
@@ -1458,6 +1463,8 @@
                       { canonical: '6XL', numeric: '54', display: '6XL (54)' },
                       { canonical: '7XL', numeric: '56', display: '7XL (56)' }
                     ];
+                const _bulkShirtDefaults = _baseShirtDefaults;
+                const _extendedSizeOptions = (_smDual.EXTENDED_ALPHA_LIST || ['8XL', '9XL', '10XL', '11XL', '12XL']).map(a => ({ canonical: a, numeric: '', display: a }));
               %>
               <div id="sm-bulk-picker" style="margin-bottom:10px;padding:10px 12px;background:#FFF;border:1px solid #CBD5E1;border-radius:8px">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
@@ -1479,9 +1486,29 @@
                         <span class="sm-bulk-added-badge" style="display:none;font-size:10px;font-weight:700;color:#475569;background:#E2E8F0;padding:1px 6px;border-radius:10px">Added</span>
                       </label>
                       <div style="display:flex;gap:4px;align-items:center">
-                        <input type="text" class="sm-bulk-numeric" value="" placeholder="<%= entry.numeric %>" maxlength="40" aria-label="<%= entry.canonical %> numeric size" style="width:100%;min-width:0;padding:4px 6px;border:1px solid #CBD5E1;border-radius:4px;font-size:12px">
+                        <input type="text" class="sm-bulk-numeric" value="" placeholder="<%= entry.numeric || 'Optional numeric' %>" maxlength="40" aria-label="<%= entry.canonical %> numeric size" style="width:100%;min-width:0;padding:4px 6px;border:1px solid #CBD5E1;border-radius:4px;font-size:12px">
                         <button type="button" class="btn ghost small sm-bulk-reset" title="Reset <%= entry.canonical %> to default (<%= entry.numeric %>)" style="padding:2px 6px;font-size:10.5px;white-space:nowrap">Reset to Default</button>
                       </div>
+                    </div>
+                  <% }); %>
+                </div>
+              </div>
+
+              <div id="sm-extended-picker" style="margin-bottom:10px;padding:10px 12px;background:#FFF;border:1px solid #CBD5E1;border-radius:8px">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+                  <strong style="font-size:12px;color:var(--admin-navy)">Extended Sizes (8XL–12XL — Optional Manual Numeric Identifier):</strong>
+                  <button type="button" id="btn-sm-add-extended" class="btn primary small" style="padding:4px 12px;font-size:11.5px">Add Selected 8XL–12XL</button>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px">
+                  <% _extendedSizeOptions.forEach(entry => { %>
+                    <div class="sm-ext-item" data-ext-alpha="<%= entry.canonical %>" style="border:1px solid #E2E8F0;border-radius:6px;padding:8px;background:#F8FAFC;display:flex;flex-direction:column;gap:5px">
+                      <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12.5px;font-weight:700;color:var(--admin-navy);margin:0;cursor:pointer">
+                        <span style="display:inline-flex;align-items:center;gap:6px">
+                          <input type="checkbox" class="sm-ext-check" value="<%= entry.canonical %>">
+                          <span><%= entry.canonical %></span>
+                        </span>
+                      </label>
+                      <input type="text" class="sm-ext-numeric" value="" placeholder="Optional numeric" maxlength="40" aria-label="<%= entry.canonical %> numeric size" style="width:100%;min-width:0;padding:4px 6px;border:1px solid #CBD5E1;border-radius:4px;font-size:12px">
                     </div>
                   <% }); %>
                 </div>
@@ -1518,20 +1545,62 @@
 
             </div>
 
-            <div style="margin-bottom:16px">
-              <label style="display:block;font-size:13.5px;font-weight:700;color:var(--admin-navy);margin-bottom:6px">
-                Digital Base Price (INR ₹) *
+            <div style="margin-bottom:16px;background:#FFFBEB;border:1px solid #FDE68A;border-radius:10px;padding:14px">
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:10px">
+                <input type="checkbox" name="digital_tier_enabled" <%= productForm.digital_tier_enabled ? 'checked' : '' %>>
+                <span style="font-size:13px;font-weight:700;color:var(--admin-navy)">Enable Tiered Per-Size Pricing (XS–2XL vs 3XL–12XL)</span>
               </label>
-              <input type="number" name="base_price" min="0" step="1" value="<%= productForm.base_price !== undefined ? productForm.base_price : 399 %>" placeholder="399" style="width:100%;padding:10px 14px;border:1px solid var(--admin-border);border-radius:8px;font-size:14px;font-weight:700;color:var(--admin-navy)">
-              <small style="color:#64748B;font-size:12px;margin-top:4px;display:block">Storefront starting price (GST 18% computed at checkout).</small>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                <div>
+                  <label style="display:block;font-size:12.5px;font-weight:700;color:var(--admin-navy);margin-bottom:4px">
+                    Soft Copy Bundle XS–2XL (₹ / Size) *
+                  </label>
+                  <input type="number" name="base_price" min="0" step="1" value="<%= productForm.base_price !== undefined ? productForm.base_price : 399 %>" placeholder="399" style="width:100%;padding:9px 12px;border:1px solid var(--admin-border);border-radius:8px;font-size:14px;font-weight:700;color:var(--admin-navy)">
+                </div>
+                <div>
+                  <label style="display:block;font-size:12.5px;font-weight:700;color:var(--admin-navy);margin-bottom:4px">
+                    Soft Copy Bundle 3XL–12XL (₹ / Size)
+                  </label>
+                  <input type="number" name="large_size_digital_price" min="0" step="1" value="<%= productForm.large_size_digital_price !== undefined && productForm.large_size_digital_price !== null ? productForm.large_size_digital_price : '' %>" placeholder="599" style="width:100%;padding:9px 12px;border:1px solid var(--admin-border);border-radius:8px;font-size:14px;font-weight:700;color:var(--admin-navy)">
+                </div>
+              </div>
+              <small style="color:#64748B;font-size:12px;margin-top:6px;display:block">Bundle includes DXF + PDF + HPGL with zero extra format charges. GST computed at checkout.</small>
             </div>
 
             <div style="margin-bottom:16px">
-              <label style="display:block;font-size:13.5px;font-weight:700;color:var(--admin-navy);margin-bottom:6px">
-                Physical Printout Surcharge (INR ₹ / Size)
-              </label>
-              <input type="number" name="physical_price" min="0" step="1" value="<%= productForm.physical_price !== undefined ? productForm.physical_price : 399 %>" placeholder="399" style="width:100%;padding:10px 14px;border:1px solid var(--admin-border);border-radius:8px;font-size:14px">
-              <small style="color:#64748B;font-size:12px;margin-top:4px;display:block">Per-size surcharge for 1:1 scale printed brown sheet printouts.</small>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                <div>
+                  <label style="display:block;font-size:12.5px;font-weight:700;color:var(--admin-navy);margin-bottom:4px">
+                    Hard Copy XS–2XL — 180 GSM Brown Sheet (₹ / Size)
+                  </label>
+                  <input type="number" name="physical_price" min="0" step="1" value="<%= productForm.physical_price !== undefined ? productForm.physical_price : 399 %>" placeholder="399" style="width:100%;padding:9px 12px;border:1px solid var(--admin-border);border-radius:8px;font-size:14px">
+                </div>
+                <div>
+                  <label style="display:block;font-size:12.5px;font-weight:700;color:var(--admin-navy);margin-bottom:4px">
+                    Hard Copy 3XL–12XL (₹ / Size)
+                  </label>
+                  <input type="number" name="large_size_physical_price" min="0" step="1" value="<%= productForm.large_size_physical_price !== undefined && productForm.large_size_physical_price !== null ? productForm.large_size_physical_price : '' %>" placeholder="699" style="width:100%;padding:9px 12px;border:1px solid var(--admin-border);border-radius:8px;font-size:14px">
+                </div>
+              </div>
+              <small style="color:#64748B;font-size:12px;margin-top:4px;display:block">Per-size 180 GSM brown pattern sheet pricing (orders above ₹15,000 qualify for Free Delivery across India).</small>
+            </div>
+
+            <div style="margin-bottom:16px">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                <div>
+                  <label style="display:block;font-size:12.5px;font-weight:700;color:var(--admin-navy);margin-bottom:4px">
+                    Measurement Chart XS–2XL (₹ / Size)
+                  </label>
+                  <input type="number" name="measurement_standard_price" min="0" step="1" value="<%= productForm.measurement_standard_price !== undefined && productForm.measurement_standard_price !== null ? productForm.measurement_standard_price : '' %>" placeholder="99" style="width:100%;padding:9px 12px;border:1px solid var(--admin-border);border-radius:8px;font-size:14px">
+                </div>
+                <div>
+                  <label style="display:block;font-size:12.5px;font-weight:700;color:var(--admin-navy);margin-bottom:4px">
+                    Measurement Chart 3XL–12XL (₹ / Size)
+                  </label>
+                  <input type="number" name="measurement_large_price" min="0" step="1" value="<%= productForm.measurement_large_price !== undefined && productForm.measurement_large_price !== null ? productForm.measurement_large_price : '' %>" placeholder="199" style="width:100%;padding:9px 12px;border:1px solid var(--admin-border);border-radius:8px;font-size:14px">
+                </div>
+              </div>
+              <small style="color:#64748B;font-size:12px;margin-top:4px;display:block">Automatically syncs to active Measurement Chart ProductFile records when you publish.</small>
             </div>
 
             <!-- Soft Copy Individual Format Pricing -->
@@ -1654,14 +1723,15 @@
                 </tr>
               </thead>
               <tbody>
-                <% const defaultSizes = ['S', 'M', 'L', 'XL', 'XXL']; %>
+                <% const defaultSizes = (_smConfigs && _smConfigs.length ? _smConfigs.map(s => s.alpha) : ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '5XL', '12XL']); %>
                 <% defaultSizes.forEach(sz => { %>
                   <%
-                    const baseP = productForm.base_price || 399;
-                    const physP = productForm.physical_price || 399;
+                    const isExt = _smDual.isExtendedSize ? _smDual.isExtendedSize(sz, productForm) : /^(?:[3-9]|1[0-2])xl$/i.test(sz);
+                    const baseP = isExt && productForm.large_size_digital_price != null ? productForm.large_size_digital_price : (productForm.base_price || 399);
+                    const physP = isExt && productForm.large_size_physical_price != null ? productForm.large_size_physical_price : (productForm.physical_price || 399);
                   %>
                   <tr>
-                    <td><strong><%= sz %></strong></td>
+                    <td><strong><%= _smDual.displaySize ? _smDual.displaySize(sz, productForm) : sz %></strong></td>
                     <td><input type="number" value="<%= baseP %>" readonly style="background:#F8FAFC"></td>
                     <td><input type="number" value="<%= physP %>" readonly style="background:#F8FAFC"></td>
                   </tr>
@@ -1723,7 +1793,8 @@
           <p><%= trialMissing.length ? 'Unavailable - missing: '+trialMissing.join('; ') : 'Trial Sample prerequisites configured.' %></p>
         </section>
         <section class="card"><h3>Marker Pricing</h3><p>Mini marker is an optional paid download. Customizations remain enquiries; no checkout charge. Blank or zero means price unavailable.</p>
-          <label>Fabric Consumption Mini Marker (INR)<input type="number" name="mini_marker_price" min="0" max="1000000" step="0.01" value="<%= productForm.mini_marker_price ?? '' %>"></label>
+          <label>Fabric Consumption Mini Marker (INR)<input type="number" name="mini_marker_price" min="0" max="1000000" step="0.01" value="<%= productForm.mini_marker_price ?? '' %>" placeholder="499"></label>
+          <label>Sizes Included in Mini Marker Bundle<input type="number" name="mini_marker_included_sizes" min="1" max="20" step="1" value="<%= productForm.mini_marker_included_sizes ?? 4 %>"></label>
           <label>Stripes Marker Customization (INR)<input type="number" name="stripes_marker_price" min="0" max="1000000" step="0.01" value="<%= productForm.stripes_marker_price ?? '' %>"></label>
           <label>Checks Marker Customization (INR)<input type="number" name="checks_marker_price" min="0" max="1000000" step="0.01" value="<%= productForm.checks_marker_price ?? '' %>"></label>
           <label>Custom Marker Specifications (INR)<input type="number" name="custom_marker_price" min="0" max="1000000" step="0.01" value="<%= productForm.custom_marker_price ?? '' %>"></label>
@@ -1794,6 +1865,13 @@
     document.querySelectorAll('[data-media-preview],input[type=file][accept^="image"],input[name=product_video]').forEach(function(input) {
       if (input.closest('#garment-photo-editor')) return;
       input.addEventListener('change', function() {
+        var selectedFile = input.files && input.files[0];
+        var limitMB = input.name === 'product_video' ? 500 : 100;
+        if (selectedFile && selectedFile.size > limitMB * 1024 * 1024) {
+          alert('File exceeds the ' + limitMB + ' MB upload limit.');
+          input.value = '';
+          return;
+        }
         var optionSlot = input.dataset.optionInput;
         if (optionSlot) {
           var card = input.closest('[data-option-slot]');
@@ -2688,6 +2766,48 @@
         }
       });
       if (errEl) errEl.style.display = 'none';
+    });
+
+    document.getElementById('btn-sm-add-extended')?.addEventListener('click', () => {
+      const existingRows = readRows();
+      const existingVariants = new Set(existingRows.map(r => commercialVariantKey(r.alpha)));
+      const existingNumerics = new Set(existingRows.map(r => r.numeric?.toLowerCase()).filter(Boolean));
+      const added = [];
+      for (const item of document.querySelectorAll('#sm-extended-picker .sm-ext-item')) {
+        const cb = item.querySelector('.sm-ext-check');
+        if (!cb || cb.disabled || !cb.checked) continue;
+        const alpha = item.dataset.extAlpha || cb.value || '';
+        const numeric = item.querySelector('.sm-ext-numeric')?.value.trim() || '';
+        if (existingVariants.has(commercialVariantKey(alpha))) {
+          if (errEl) { errEl.style.display = 'block'; errEl.textContent = `Size "${alpha}" is already added.`; }
+          return;
+        }
+        if (numeric && existingNumerics.has(numeric.toLowerCase())) {
+          if (errEl) { errEl.style.display = 'block'; errEl.textContent = `Duplicate numeric identifier "${numeric}".`; }
+          return;
+        }
+        if (numeric) existingNumerics.add(numeric.toLowerCase());
+        added.push({ alpha, numeric, aliases: [], enabled: true });
+      }
+      if (!added.length) {
+        if (errEl) { errEl.style.display = 'block'; errEl.textContent = 'Select at least one extended size before adding.'; }
+        return;
+      }
+      for (const entry of added) {
+        const tr = document.createElement('tr');
+        tr.className = 'size-manager-row';
+        tr.innerHTML = '<td><input type="text" class="sm-alpha" value="' + esc(entry.alpha) + '" style="width:100%;padding:5px 7px;border:1px solid #CBD5E1;border-radius:4px;font-size:12.5px"></td>'
+          + '<td><input type="text" class="sm-numeric" value="' + esc(entry.numeric) + '" style="width:100%;padding:5px 7px;border:1px solid #CBD5E1;border-radius:4px;font-size:12.5px"></td>'
+          + '<td><input type="text" class="sm-aliases" value="" style="width:100%;padding:5px 7px;border:1px solid #CBD5E1;border-radius:4px;font-size:12.5px"></td>'
+          + '<td><input type="number" class="sm-order" value="' + (tbody.querySelectorAll('tr.size-manager-row').length + 1) + '" style="width:55px;padding:5px 6px;border:1px solid #CBD5E1;border-radius:4px;font-size:12.5px"></td>'
+          + '<td style="text-align:center"><input type="checkbox" class="sm-enabled" checked></td>'
+          + '<td></td>'
+          + '<td><button type="button" class="btn ghost small btn-sm-remove" style="color:#DC2626;font-size:11px;padding:3px 8px">Remove</button></td>';
+        tbody.appendChild(tr);
+      }
+      document.querySelectorAll('#sm-extended-picker .sm-ext-check').forEach(c => { c.checked = false; });
+      if (errEl) errEl.style.display = 'none';
+      syncHidden();
     });
 
     document.getElementById('btn-sm-add-selected')?.addEventListener('click', () => {

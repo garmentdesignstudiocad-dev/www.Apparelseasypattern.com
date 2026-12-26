@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %> — <%= siteSettings?.store_name || 'Apparel Easy Patterns' %></title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/customer-experience.css">
+  <link rel="stylesheet" href="/css/storefront-theme.css">
+  <%- include('partials/theme') %>
+  <style>
+    .fc-wrap { max-width: 1080px; margin: 0 auto; padding: 32px 20px 64px; }
+    .fc-hero { background: #0B192C; color: #FFFFFF; border-radius: 14px; padding: 28px; margin-bottom: 24px; }
+    .fc-hero h1 { margin: 0 0 8px; font-size: 28px; color: #FFFFFF; }
+    .fc-hero p { margin: 0; color: #CBD5E1; font-size: 14px; line-height: 1.55; }
+    .fc-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 24px; }
+    .fc-card { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 22px; }
+    .fc-card h2 { margin: 0 0 12px; font-size: 18px; color: #0B192C; }
+    .fc-tabs { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+    .fc-tab { flex: 1; min-width: 210px; padding: 12px 14px; border-radius: 10px; border: 1.5px solid #CBD5E1; background: #F8FAFC; cursor: pointer; text-align: left; }
+    .fc-tab.active { border-color: #D97706; background: #FFFBEB; }
+    .fc-tab strong { display: block; font-size: 14px; color: #0B192C; }
+    .fc-tab small { font-size: 12px; color: #475569; }
+    .fc-field { margin-bottom: 14px; }
+    .fc-field label { display: block; font-size: 12.5px; font-weight: 700; color: #1E293B; margin-bottom: 5px; }
+    .fc-field input, .fc-field select { width: 100%; padding: 9px 12px; border: 1px solid #CBD5E1; border-radius: 8px; font-size: 13.5px; }
+    .fc-inline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .fc-inline input { flex: 1; min-width: 170px; }
+    .fc-badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11.5px; font-weight: 700; }
+    .fc-badge.ok { background: #ECFDF5; color: #065F46; }
+    .fc-badge.warn { background: #FFFBEB; color: #92400E; }
+    .fc-badge.err { background: #FEF2F2; color: #991B1B; }
+    .fc-alert { padding: 12px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 14px; }
+    .fc-alert.info { background: #EFF6FF; color: #1E40AF; border: 1px solid #BFDBFE; }
+    .fc-alert.err { background: #FEF2F2; color: #991B1B; border: 1px solid #FECACA; }
+    .fc-alert.ok { background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; }
+    .fc-chart-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+    .fc-chart-table th, .fc-chart-table td { border: 1px solid #CBD5E1; padding: 8px 10px; text-align: left; }
+    .fc-chart-table th { background: #F8FAFC; color: #0B192C; }
+    @media (max-width: 860px) { .fc-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <%- include('partials/header') %>
+
+  <main class="fc-wrap">
+    <section class="fc-hero">
+      <div style="font-size:12px;font-weight:700;color:#F59E0B;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px;">
+        Verified Free Physical Printed Pattern Offer
+      </div>
+      <h1>Free Printed Pattern Sample (Economical Recycled Paper)</h1>
+      <p>
+        Claim <strong>one single garment size</strong> printed on economical recycled paper along with a 1-page basic measurement chart
+        (Chest, Shoulder, Length &amp; Sleeve) and paid technical specification guide. Digital CAD files (DXF / PDF / HPGL) are not included in free claims.
+      </p>
+    </section>
+
+    <% if (settings.enabled === false) { %>
+      <div class="fc-alert err">Free pattern claims are currently disabled by store administration.</div>
+    <% } %>
+
+    <% if (existingClaim) { %>
+      <section class="fc-card" style="margin-bottom:24px;border-color:#86EFAC;background:#F0FDF4;">
+        <h2>Your Free Pattern Claim Is Recorded</h2>
+        <p style="font-size:13.5px;color:#166534;margin:0 0 12px;">
+          One free printed pattern benefit has been claimed under your identity. Duplicate claims across Option A and Option B are automatically blocked.
+        </p>
+        <table class="fc-chart-table">
+          <tr><th>Product</th><td><%= existingClaim.product_name %> (Size: <strong><%= existingClaim.claimed_size %></strong>)</td></tr>
+          <tr><th>Option</th><td><%= existingClaim.claim_option === 'purchase_benefit' ? 'Option B — Purchase Benefit' : 'Option A — First-Time Verified Claim' %></td></tr>
+          <tr><th>Format</th><td>Physical Printed Pattern on Economical Recycled Paper (No DXF/PDF/HPGL downloads)</td></tr>
+          <tr><th>Claim / Delivery Status</th><td><strong><%= existingClaim.claim_status || 'approved' %></strong> &middot; Delivery: <strong><%= existingClaim.delivery_status || 'pending' %></strong></td></tr>
+          <tr><th>Sample Courier Fee</th><td>₹<%= Number(existingClaim.courier_charge || 0).toLocaleString('en-IN') %></td></tr>
+          <tr>
+            <th>1-Page Basic Measurement Chart</th>
+            <td>
+              Chest: <%= existingClaim.basic_measurement_summary?.chest || '-' %> &middot;
+              Shoulder: <%= existingClaim.basic_measurement_summary?.shoulder || '-' %> &middot;
+              Length: <%= existingClaim.basic_measurement_summary?.length || '-' %> &middot;
+              Sleeve: <%= existingClaim.basic_measurement_summary?.sleeve || '-' %>
+            </td>
+          </tr>
+        </table>
+      </section>
+    <% } %>
+
+    <div class="fc-grid">
+      <section class="fc-card">
+        <h2>Select Claim Option</h2>
+        <div class="fc-tabs">
+          <button type="button" class="fc-tab active" id="tabOptionA" data-option="first_time_verified">
+            <strong>Option A — First-Time Free Claim</strong>
+            <small>Verified Email + Mobile OTP &middot; Valid for <%= settings.claim_expiry_hours || 24 %> hours from first activation</small>
+          </button>
+          <button type="button" class="fc-tab" id="tabOptionB" data-option="purchase_benefit">
+            <strong>Option B — Purchase Benefit (₹<%= Number(settings.minimum_purchase_amount || 2000).toLocaleString('en-IN') %>+)</strong>
+            <small>Unlocked with verified paid order &ge; ₹<%= Number(settings.minimum_purchase_amount || 2000).toLocaleString('en-IN') %></small>
+          </button>
+        </div>
+
+        <div id="fcAlertBox" class="fc-alert" style="display:none"></div>
+
+        <!-- Option A OTP Verification -->
+        <div id="panelOptionA">
+          <div class="fc-alert info" style="font-size:12.5px;">
+            Both your <strong>email address</strong> and <strong>mobile number</strong> must pass OTP verification.
+            Claim remains valid for <strong><%= settings.claim_expiry_hours || 24 %> hours</strong> from your first verified activation.
+            <% if (!smsConfigured || !emailConfigured) { %>
+              <br><small>(Local/test verification preview active when external SMS/SMTP provider keys are not set.)</small>
+            <% } %>
+          </div>
+
+          <div class="fc-field">
+            <label for="fcEmail">1. Email Address &amp; Email OTP Verification</label>
+            <div class="fc-inline">
+              <input type="email" id="fcEmail" value="<%= customerEmail %>" placeholder="you@example.com" <%= verification.emailVerified ? 'readonly' : '' %>>
+              <button type="button" id="btnSendEmailOtp" class="btn ghost small">Send Email OTP</button>
+            </div>
+            <div class="fc-inline" style="margin-top:8px;">
+              <input type="text" id="fcEmailOtp" maxlength="6" placeholder="Enter 6-digit Email OTP">
+              <button type="button" id="btnVerifyEmailOtp" class="btn primary small">Verify Email</button>
+              <span id="emailVerifiedBadge" class="fc-badge <%= verification.emailVerified ? 'ok' : 'warn' %>">
+                <%= verification.emailVerified ? 'Email Verified' : 'Pending Email OTP' %>
+              </span>
+            </div>
+          </div>
+
+          <div class="fc-field">
+            <label for="fcPhone">2. Mobile Number &amp; Mobile OTP Verification</label>
+            <div class="fc-inline">
+              <input type="tel" id="fcPhone" value="<%= customerPhone %>" placeholder="10-digit mobile number" <%= verification.phoneVerified ? 'readonly' : '' %>>
+              <button type="button" id="btnSendPhoneOtp" class="btn ghost small">Send Mobile OTP</button>
+            </div>
+            <div class="fc-inline" style="margin-top:8px;">
+              <input type="text" id="fcPhoneOtp" maxlength="6" placeholder="Enter 6-digit Mobile OTP">
+              <button type="button" id="btnVerifyPhoneOtp" class="btn primary small">Verify Mobile</button>
+              <span id="phoneVerifiedBadge" class="fc-badge <%= verification.phoneVerified ? 'ok' : 'warn' %>">
+                <%= verification.phoneVerified ? 'Mobile Verified' : 'Pending Mobile OTP' %>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Option B Purchase Benefit -->
+        <div id="panelOptionB" style="display:none">
+          <% if (!customer) { %>
+            <div class="fc-alert warn">Please <a href="/login">sign in to your account</a> to select your qualifying paid order of ₹<%= Number(settings.minimum_purchase_amount || 2000).toLocaleString('en-IN') %>+.</div>
+          <% } else if (!qualifyingOrders.length) { %>
+            <div class="fc-alert info">
+              No qualifying paid orders (&ge; ₹<%= Number(settings.minimum_purchase_amount || 2000).toLocaleString('en-IN') %>) found yet for <strong><%= customer.email %></strong>.
+            </div>
+          <% } else { %>
+            <div class="fc-field">
+              <label for="fcOrderSelect">Qualifying Paid Order</label>
+              <select id="fcOrderSelect">
+                <% qualifyingOrders.forEach(o => { %>
+                  <option value="<%= o._id %>">Order #<%= String(o._id).slice(-6).toUpperCase() %> — ₹<%= Number(o.grand_total).toLocaleString('en-IN') %> (Paid)</option>
+                <% }) %>
+              </select>
+            </div>
+          <% } %>
+        </div>
+
+        <!-- Shared Claim Details -->
+        <form id="fcSubmitForm">
+          <input type="hidden" name="_csrf" value="<%= csrf %>">
+          <div class="fc-field">
+            <label for="fcProduct">Select Eligible Pattern</label>
+            <select id="fcProduct" required>
+              <% if (!eligibleProducts.length) { %>
+                <option value="">No eligible products configured</option>
+              <% } %>
+              <% eligibleProducts.forEach(p => { %>
+                <option value="<%= p._id %>"><%= p.name %></option>
+              <% }) %>
+            </select>
+          </div>
+
+          <div class="fc-field">
+            <label for="fcSize">Select ONE Garment Size Only</label>
+            <select id="fcSize" required></select>
+          </div>
+
+          <h3 style="font-size:15px;margin:18px 0 10px;color:#0B192C;">Physical Delivery Address</h3>
+          <div class="fc-field">
+            <label for="fcAddrName">Full Name *</label>
+            <input type="text" id="fcAddrName" value="<%= customer?.name || '' %>" required>
+          </div>
+          <div class="fc-field">
+            <label for="fcAddrStreet">Street Delivery Address *</label>
+            <input type="text" id="fcAddrStreet" value="<%= customer?.address || '' %>" required>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
+            <div class="fc-field">
+              <label for="fcAddrCity">City *</label>
+              <input type="text" id="fcAddrCity" value="<%= customer?.city || '' %>" required>
+            </div>
+            <div class="fc-field">
+              <label for="fcAddrState">State *</label>
+              <input type="text" id="fcAddrState" value="<%= customer?.state || '' %>" required>
+            </div>
+            <div class="fc-field">
+              <label for="fcAddrPincode">Pincode (6 digits) *</label>
+              <input type="text" id="fcAddrPincode" maxlength="6" value="<%= customer?.pincode || '' %>" required>
+            </div>
+          </div>
+
+          <div class="fc-alert info" style="margin-top:6px;">
+            <strong>Free Sample Courier Charge:</strong>
+            ₹<%= Number(settings.free_sample_courier_charge || 0).toLocaleString('en-IN') %>
+            (configurable by Admin)
+          </div>
+
+          <button type="submit" id="btnSubmitFreeClaim" class="btn primary" style="width:100%;padding:12px;" <%= existingClaim || settings.enabled === false || !eligibleProducts.length ? 'disabled' : '' %>>
+            Submit Free Physical Pattern Claim
+          </button>
+        </form>
+
+        <div id="fcSuccessCard" class="fc-alert ok" style="display:none;margin-top:16px;"></div>
+      </section>
+
+      <aside class="fc-card">
+        <h2>What Is Included &amp; Rules</h2>
+        <ul style="padding-left:18px;font-size:13.5px;color:#334155;line-height:1.6;">
+          <li><strong>One-time claim:</strong> Restricted strictly to 1 claim per verified customer identity, email, or phone across Option A and Option B.</li>
+          <li><strong>Physical pattern only:</strong> Printed on economical recycled paper. <strong>No downloadable DXF, PDF, or HPGL files</strong> are provided.</li>
+          <li><strong>Single garment size:</strong> Select exactly one size for trial fit evaluation.</li>
+          <li><strong>Included 1-page chart:</strong> Basic measurement summary covering Chest, Shoulder, Length, and Sleeve.</li>
+        </ul>
+
+        <h3 style="font-size:14.5px;color:#0B192C;margin:18px 0 8px;">1-Page Basic Measurement Summary Preview</h3>
+        <table class="fc-chart-table">
+          <thead><tr><th>Point of Measure</th><th>Included on Sheet</th></tr></thead>
+          <tbody>
+            <tr><td>Chest</td><td>Yes (Garment finished/body guide)</td></tr>
+            <tr><td>Shoulder</td><td>Yes (Shoulder width spec)</td></tr>
+            <tr><td>Length</td><td>Yes (Centre back length)</td></tr>
+            <tr><td>Sleeve</td><td>Yes (Sleeve length measurement)</td></tr>
+          </tbody>
+        </table>
+
+        <h3 style="font-size:14.5px;color:#0B192C;margin:18px 0 8px;">Paid Technical Products &amp; Benefits</h3>
+        <p style="font-size:13px;color:#475569;line-height:1.55;margin:0 0 12px;"><%= paidProductsInfo %></p>
+        <a href="/products" class="btn ghost small">Browse Commercial Patterns &rarr;</a>
+      </aside>
+    </div>
+  </main>
+
+  <%- include('partials/footer') %>
+
+  <script>
+    (() => {
+      const csrf = <%- JSON.stringify(csrf) %>;
+      const eligible = <%- JSON.stringify(eligibleProducts.map(p => ({ id: String(p._id), name: p.name, sizes: p.eligible_sizes, labels: p.size_display_map }))) %>;
+      let activeOption = 'first_time_verified';
+
+      const productSel = document.getElementById('fcProduct');
+      const sizeSel = document.getElementById('fcSize');
+      const alertBox = document.getElementById('fcAlertBox');
+
+      function showAlert(msg, kind = 'info') {
+        alertBox.textContent = msg;
+        alertBox.className = 'fc-alert ' + kind;
+        alertBox.style.display = 'block';
+      }
+
+      function populateSizes() {
+        const p = eligible.find(x => x.id === productSel.value);
+        sizeSel.innerHTML = '';
+        if (!p || !p.sizes.length) {
+          const opt = document.createElement('option');
+          opt.value = '';
+          opt.textContent = 'No sizes configured';
+          sizeSel.appendChild(opt);
+          return;
+        }
+        p.sizes.forEach(s => {
+          const opt = document.createElement('option');
+          opt.value = s;
+          opt.textContent = (p.labels && p.labels[s]) || s;
+          sizeSel.appendChild(opt);
+        });
+      }
+      productSel?.addEventListener('change', populateSizes);
+      populateSizes();
+
+      document.querySelectorAll('.fc-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeOption = btn.dataset.option;
+          document.querySelectorAll('.fc-tab').forEach(b => b.classList.toggle('active', b === btn));
+          document.getElementById('panelOptionA').style.display = activeOption === 'first_time_verified' ? 'block' : 'none';
+          document.getElementById('panelOptionB').style.display = activeOption === 'purchase_benefit' ? 'block' : 'none';
+          alertBox.style.display = 'none';
+        });
+      });
+
+      async function postJson(url, body) {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...body, _csrf: csrf })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Request failed');
+        return data;
+      }
+
+      document.getElementById('btnSendEmailOtp')?.addEventListener('click', async () => {
+        try {
+          const email = document.getElementById('fcEmail').value.trim();
+          const data = await postJson('/free-claim/send-email-otp', { email });
+          showAlert(data.message + (data.dev_preview_otp ? ` (Dev/Test OTP: ${data.dev_preview_otp})` : ''), 'info');
+        } catch (err) {
+          showAlert(err.message, 'err');
+        }
+      });
+
+      document.getElementById('btnVerifyEmailOtp')?.addEventListener('click', async () => {
+        try {
+          const email = document.getElementById('fcEmail').value.trim();
+          const otp = document.getElementById('fcEmailOtp').value.trim();
+          await postJson('/free-claim/verify-email-otp', { email, otp });
+          const badge = document.getElementById('emailVerifiedBadge');
+          badge.textContent = 'Email Verified';
+          badge.className = 'fc-badge ok';
+          showAlert('Email OTP verified successfully.', 'ok');
+        } catch (err) {
+          showAlert(err.message, 'err');
+        }
+      });
+
+      document.getElementById('btnSendPhoneOtp')?.addEventListener('click', async () => {
+        try {
+          const phone = document.getElementById('fcPhone').value.trim();
+          const data = await postJson('/free-claim/send-phone-otp', { phone });
+          showAlert(data.message + (data.dev_preview_otp ? ` (Dev/Test OTP: ${data.dev_preview_otp})` : ''), 'info');
+        } catch (err) {
+          showAlert(err.message, 'err');
+        }
+      });
+
+      document.getElementById('btnVerifyPhoneOtp')?.addEventListener('click', async () => {
+        try {
+          const phone = document.getElementById('fcPhone').value.trim();
+          const otp = document.getElementById('fcPhoneOtp').value.trim();
+          await postJson('/free-claim/verify-phone-otp', { phone, otp });
+          const badge = document.getElementById('phoneVerifiedBadge');
+          badge.textContent = 'Mobile Verified';
+          badge.className = 'fc-badge ok';
+          showAlert('Mobile OTP verified successfully.', 'ok');
+        } catch (err) {
+          showAlert(err.message, 'err');
+        }
+      });
+
+      document.getElementById('fcSubmitForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const payload = {
+            option: activeOption,
+            email: document.getElementById('fcEmail')?.value.trim() || '',
+            phone: document.getElementById('fcPhone')?.value.trim() || '',
+            order_id: document.getElementById('fcOrderSelect')?.value || '',
+            product_id: productSel.value,
+            size: sizeSel.value,
+            name: document.getElementById('fcAddrName').value.trim(),
+            address: document.getElementById('fcAddrStreet').value.trim(),
+            city: document.getElementById('fcAddrCity').value.trim(),
+            state: document.getElementById('fcAddrState').value.trim(),
+            pincode: document.getElementById('fcAddrPincode').value.trim()
+          };
+          const data = await postJson('/free-claim/submit', payload);
+          const sc = document.getElementById('fcSuccessCard');
+          sc.innerHTML = `<strong>Claim Confirmed (#${data.summary.claimId.slice(-6).toUpperCase()})</strong><br>${data.summary.productName} — Size ${data.summary.size}<br>${data.summary.claimType}<br>1-Page Measurement Chart: Chest ${data.summary.basicMeasurementChart.chest}, Shoulder ${data.summary.basicMeasurementChart.shoulder}, Length ${data.summary.basicMeasurementChart.length}, Sleeve ${data.summary.basicMeasurementChart.sleeve}`;
+          sc.style.display = 'block';
+          document.getElementById('btnSubmitFreeClaim').disabled = true;
+          showAlert('Free physical printed pattern claim submitted successfully.', 'ok');
+        } catch (err) {
+          showAlert(err.message, 'err');
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

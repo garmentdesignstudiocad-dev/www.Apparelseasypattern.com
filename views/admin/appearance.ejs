@@ -434,8 +434,8 @@
         homepage_heading: 'Main heading displayed on the homepage.',
         homepage_subheading: 'Text directly below the homepage heading.',
         home_eyebrow: 'Small label above the main title.',
-                home_image_path: 'Homepage hero fallback image (JPG, PNG, WebP up to 10 MB).',
-        home_video_path: 'Homepage hero background video (MP4, WebM up to 50 MB).',
+                home_image_path: 'Homepage hero fallback image (JPG, PNG, WebP up to 100 MB).',
+        home_video_path: 'Homepage hero background video (MP4, WebM up to 500 MB).',
         home_showcase_image_path: 'Basic Shirt Block 3D showcase image or safe PDF reference.',
         home_men_image_path: 'Men category department finished garment photo.',
         home_women_image_path: 'Women category department finished garment photo.',
@@ -958,7 +958,7 @@
                               Direct File Upload:
                             </span>
                             <span id="badge_<%= key %>" style="font-size:10.5px;padding:3px 8px;border-radius:999px;background:#E2E8F0;color:#475569;font-weight:600;">
-                              <%= key.includes('video') ? 'MP4 / WebM < 50MB' : 'JPG / PNG / WebP < 10MB' %>
+                              <%= key.includes('video') ? 'MP4 / WebM up to 500 MB' : 'JPG / PNG / WebP up to 100 MB' + (key === 'home_showcase_image_path' ? '; promotional PDF up to 50 MB' : '') %>
                             </span>
                           </div>
 
@@ -1218,25 +1218,21 @@ function setupDirectMediaUploader(fieldId, previewImgId, isVideo) {
     var file = e.target.files[0];
     if (!file) return;
 
-    var maxBytes = isVideo ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
+    var isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+    var maxMB = isVideo ? 500 : isPdf ? 50 : 100;
+    var maxBytes = maxMB * 1024 * 1024;
     if (file.size > maxBytes) {
-      alert('Selected file is too large! Maximum size allowed is ' + (isVideo ? '50 MB' : '10 MB') + '.');
+      alert('Selected file is too large! Maximum size allowed is ' + (maxMB + ' MB') + '.');
       fileInput.value = '';
       return;
     }
 
-    var reader = new FileReader();
-    reader.onload = function(evt) {
-      if (isVideo) {
-        previewEl.src = evt.target.result;
-        previewEl.style.display = 'block';
-      } else {
-        previewEl.src = evt.target.result;
-        previewEl.style.display = 'block';
-      }
-      pathInput.value = '/uploads/' + file.name;
-    };
-    reader.readAsDataURL(file);
+    if (previewEl.dataset.uploadObjectUrl) URL.revokeObjectURL(previewEl.dataset.uploadObjectUrl);
+    var objectUrl = URL.createObjectURL(file);
+    previewEl.dataset.uploadObjectUrl = objectUrl;
+    previewEl.src = objectUrl;
+    previewEl.style.display = 'block';
+    pathInput.value = '/uploads/' + file.name;
   });
 }
 
@@ -1247,6 +1243,10 @@ function clearMediaField(fieldId, previewImgId, defaultSrc) {
   if (fileInput) fileInput.value = '';
   if (pathInput) pathInput.value = defaultSrc || '';
   if (previewEl) {
+    if (previewEl.dataset.uploadObjectUrl) {
+      URL.revokeObjectURL(previewEl.dataset.uploadObjectUrl);
+      delete previewEl.dataset.uploadObjectUrl;
+    }
     if (defaultSrc) {
       previewEl.src = defaultSrc;
       previewEl.style.display = 'block';

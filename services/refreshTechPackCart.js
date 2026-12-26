@@ -16,7 +16,9 @@ module.exports = async function refreshTechPackCart(cart) {
     if (!product || product.active === false || files.length !== ids.length || addons.length !== (item.selected_addons || []).length) continue;
     const price = pricing.itemPrice(product, files, addons, item);
     item.selected_files = files.map(file => ({ id: String(file._id), file_name: file.file_name, file_type: file.file_type,
-      file_price: marker.filePrice(product, files, file), price_per_selected_size: !marker.isMarker(file) && file.price_per_selected_size === true }));
+      file_price: marker.filePrice(product, files, file),
+      large_size_file_price: file.large_size_file_price != null ? Number(file.large_size_file_price) : null,
+      price_per_selected_size: !marker.isMarker(file) && file.price_per_selected_size === true }));
     item.itemUnitTotal = price.unit;
     item.total = price.total;
   }

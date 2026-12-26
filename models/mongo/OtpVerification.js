@@ -3,10 +3,21 @@
 const { Schema, model } = require('mongoose');
 
 const OtpVerificationSchema = new Schema({
+  channel: {
+    type: String,
+    enum: ['phone', 'email'],
+    default: 'phone',
+    index: true
+  },
   phone: {
     type: String,
-    required: true,
     trim: true,
+    index: true
+  },
+  email: {
+    type: String,
+    trim: true,
+    lowercase: true,
     index: true
   },
   otp_hash: {

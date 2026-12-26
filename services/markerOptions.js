@@ -8,6 +8,17 @@ function validateFiles(product, files, item) {
   if (!files.some(isMarker)) return '';
   if (!(Number(product.mini_marker_price)>0)) return 'Fabric Consumption Mini Marker price is unavailable.';
   if (Number(item.quantity ?? 1)!==1) return 'Choose one mini marker bundle per order item.';
+  if (item.mini_marker_sizes !== undefined) {
+    const limit = Math.max(1, Math.min(20, Number(product.mini_marker_included_sizes || 4)));
+    if (!Array.isArray(item.mini_marker_sizes) || item.mini_marker_sizes.length === 0 || item.mini_marker_sizes.length > limit) {
+      return `Select between 1 and ${limit} sizes for the Mini Marker bundle.`;
+    }
+    const dual = require('./dualSizeService');
+    const canonical = dual.canonicalizeSizes(item.mini_marker_sizes, product);
+    if (canonical.length !== item.mini_marker_sizes.length || (product.available_sizes?.length && canonical.some(s => !product.available_sizes.includes(s)))) {
+      return 'Select configured sizes for the Mini Marker bundle.';
+    }
+  }
   return '';
 }
 function enquiry(product, body) {

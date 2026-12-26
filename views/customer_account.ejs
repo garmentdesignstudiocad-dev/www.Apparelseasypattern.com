@@ -381,10 +381,13 @@
         </div>
       </div>
 
-      <form method="post" action="/account/logout">
-        <input type="hidden" name="_csrf" value="<%= customerCsrf %>">
-        <button type="submit" class="btn-signout">Sign Out</button>
-      </form>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <a href="/free-claim" class="btn-signout" style="text-decoration:none;background:#FFFBEB;color:#92400E;border-color:#FCD34D;">Free Pattern Claim</a>
+        <form method="post" action="/account/logout">
+          <input type="hidden" name="_csrf" value="<%= customerCsrf %>">
+          <button type="submit" class="btn-signout">Sign Out</button>
+        </form>
+      </div>
     </section>
 
     <!-- Orders Section -->

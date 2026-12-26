@@ -588,7 +588,7 @@
 
           <div id="courier-payment-summary-row" class="summary-row delivery hidden">
             <span>Courier charges</span>
-            <strong>Pay separately</strong>
+            <strong id="courier-charge-label">Pay separately</strong>
           </div>
 
           <div class="summary-row tax">
@@ -648,6 +648,8 @@
 
       const cart = <%- JSON.stringify(typeof cart !== 'undefined' ? cart : []) %>;
       const gstRate = Number(<%- JSON.stringify(typeof gstRate !== 'undefined' ? gstRate : 0) %>);
+      const freeDeliveryEnabled = <%- JSON.stringify(typeof freeDeliveryEnabled === 'undefined' ? true : Boolean(freeDeliveryEnabled)) %>;
+      const freeDeliveryThreshold = Number(<%- JSON.stringify(typeof freeDeliveryThreshold !== 'undefined' ? freeDeliveryThreshold : 15000) %>);
 
       function isDeliveryRequired() {
         return cart.some(function (item) {
@@ -703,6 +705,13 @@
         gstTotalElement.textContent = formatCurrency(tax);
         const grandTotal = productTotal + tax;
         grandTotalElement.textContent = formatCurrency(grandTotal);
+      }
+
+      const freeDeliveryApplied = deliveryRequired && freeDeliveryEnabled && productTotal > freeDeliveryThreshold;
+      const courierLabelEl = document.getElementById("courier-charge-label");
+      if (courierLabelEl && freeDeliveryApplied) {
+        courierLabelEl.textContent = "FREE across India (Order above ₹" + freeDeliveryThreshold.toLocaleString("en-IN") + ")";
+        courierLabelEl.style.color = "#059669";
       }
 
       if (deliveryRequired) {
@@ -761,6 +770,7 @@
               unit_price: item.itemUnitTotal || item.unit_price || item.total || 0,
               selected_formats: item.selected_formats || [],
               physical_sizes: item.physical_sizes || [],
+              mini_marker_sizes: item.mini_marker_sizes || undefined,
               selected_sizes: item.selected_sizes || [],
               printable_selected: item.printable_selected !== false,
               quantity: item.quantity ?? 1,

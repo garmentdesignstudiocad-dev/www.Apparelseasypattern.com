@@ -8,7 +8,7 @@ function printable(item) { return item.printable_selected !== false; }
 function validate(product, files, item) {
   const dual = require('./dualSizeService');
   if (dual.hasExplicitConfigs(product) || dual.isShirt(product)) {
-    for (const key of ['selected_sizes', 'physical_sizes']) if (Array.isArray(item[key])) item[key] = dual.canonicalizeSizes(item[key], product);
+    for (const key of ['selected_sizes', 'physical_sizes', 'mini_marker_sizes']) if (Array.isArray(item[key])) item[key] = dual.canonicalizeSizes(item[key], product);
     if (item.trial_sizes) {
       const canonical = {};
       for (const [size, qty] of Object.entries(item.trial_sizes)) { const key = dual.canonicalSize(size, product); canonical[key] = Number(canonical[key] || 0) + Number(qty); }
@@ -24,9 +24,23 @@ function validate(product, files, item) {
     ? Object.keys(item.trial_sizes)
     : (physicalSelected || selected);
   const priced=value=>value!==null && value!=='' && Number.isFinite(Number(value)) && Number(value)>0;
-  if(Number(item.quantity ?? 1)>0 && printable(item) && !priced(product.base_price))return 'Digital pattern price is unavailable.';
+  const digitalPriceFor = size => {
+    const ov = (product.digital_size_prices || []).find(row => dual.isSizeMatch(row.size, size, '', product));
+    if (ov && ov.price != null) return ov.price;
+    if ((product.digital_tier_enabled === true || product.large_size_digital_price != null) && dual.isExtendedSize(size, product) && product.large_size_digital_price != null) {
+      return product.large_size_digital_price;
+    }
+    return product.base_price;
+  };
+  if(Number(item.quantity ?? 1)>0 && printable(item) && (!priced(product.base_price) || (selected.length > 0 && (product.digital_tier_enabled === true || product.large_size_digital_price != null || product.digital_size_prices?.length) && !selected.every(size => priced(digitalPriceFor(size))))))return 'Digital pattern price is unavailable.';
   if(Number(item.quantity ?? 1)>0 && files.some(file=>!require('./markerOptions').isMarker(file) && !priced(file.file_price)))return 'Selected document price is unavailable.';
-  if(Number(item.physical_quantity)>0 && !(item.physical_sizes?.length ? item.physical_sizes : selected).every(size=>priced(product.size_prices?.find(row=>require('./dualSizeService').isSizeMatch(row.size,size,'',product))?.price ?? product.physical_price)))return 'Physical pattern price is unavailable.';
+  const physicalPriceFor = size => {
+    const row = product.size_prices?.find(r => dual.isSizeMatch(r.size, size, '', product));
+    if (row && row.price != null) return row.price;
+    if (dual.isExtendedSize(size, product) && product.large_size_physical_price != null) return product.large_size_physical_price;
+    return product.physical_price;
+  };
+  if(Number(item.physical_quantity)>0 && !(item.physical_sizes?.length ? item.physical_sizes : selected).every(size=>priced(physicalPriceFor(size))))return 'Physical pattern price is unavailable.';
   if(Number(item.physical_quantity)>0 && !priced(product.physical_price) && !(item.physical_sizes?.length || selected.length))return 'Physical pattern price is unavailable.';
   if(Number(item.trial_quantity)>0 && trialSizes.length && !product.available_sizes?.length)return 'Trial sample sizes are not configured.';
   if(Number(item.trial_quantity)>0 && !priced(product.trial_price))return 'Trial sample price is unavailable.';

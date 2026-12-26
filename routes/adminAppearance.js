@@ -5,6 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const fsp = require('fs/promises');
 const multer = require('multer');
+const { limitedMediaStorage, readMediaHeader, MB } = require('../middleware/limitedMediaStorage');
 
 const adminAuth = require('../middleware/adminAuth');
 const SiteSettings = require('../models/mongo/SiteSettings');
@@ -30,7 +31,8 @@ try {
 } catch (e) {}
 
 // Multer storage for appearance media uploads
-const appearanceStorage = multer.diskStorage({
+const appearanceStorage = limitedMediaStorage({
+  pdfLimit: 50 * MB,
   destination(req, file, cb) {
     cb(null, APPEARANCE_STAGING_ROOT);
   },
@@ -45,7 +47,8 @@ const appearanceStorage = multer.diskStorage({
 const appearanceUpload = multer({
   storage: appearanceStorage,
   limits: {
-    fileSize: 50 * 1024 * 1024 // 50MB max for video
+    fileSize: 500 * MB + 1, // Inclusive per-type limits enforced while streaming.
+    files: 6, fields: 300, parts: 306, fieldSize: 1024 * 1024
   },
   fileFilter(req, file, cb) {
     const ext = path.extname(file.originalname || '').toLowerCase();
@@ -167,7 +170,7 @@ router.post('/', (req, res, next) => {
     appearanceUpload(req, res, async err => {
       if (err) {
         await cleanStagedFiles(req);
-        return res.status(400).send('Upload error: ' + err.message);
+        return res.status(err.code === 'LIMIT_FILE_SIZE' ? 413 : 400).send(err.code === 'LIMIT_FILE_SIZE' ? 'Upload limit: 100 MB per image, 500 MB per video, 50 MB per promotional PDF.' : 'Upload error: ' + err.message);
       }
       if (req.body._csrf !== req.session.appearanceToken) {
         await cleanStagedFiles(req);
@@ -196,7 +199,7 @@ async function handleAppearanceSave(req, res, next) {
 
     // Process direct uploaded files if any
     for (const file of Object.values(req.files || {}).flat()) {
-      const buffer = await fsp.readFile(file.path);
+      const buffer = await readMediaHeader(file.path);
       if (!require('../middleware/productMediaUpload').signatureMatches(buffer.subarray(0, 32), file.mimetype)) {
         await cleanStagedFiles(req);
         return res.status(400).send('Use valid JPEG, PNG, WebP, MP4, WebM or PDF media.');

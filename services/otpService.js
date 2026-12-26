@@ -141,10 +141,118 @@ async function isPhoneVerified(rawPhone, countryCode = '91') {
   return Boolean(record);
 }
 
+async function sendEmailOtp(rawEmail) {
+  const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : '';
+  if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { success: false, error: 'Please enter a valid email address.' };
+  }
+
+  const key = 'email:' + email;
+  const times = cleanOldRequests(key);
+  if (times.length >= MAX_REQUESTS_PER_WINDOW) {
+    return { success: false, error: 'Too many email OTP requests. Please wait a few minutes before trying again.' };
+  }
+
+  const otp = String(crypto.randomInt(100000, 1000000));
+  const otp_hash = hashOtp(otp, key);
+  const expires_at = new Date(Date.now() + OTP_EXPIRY_MS);
+
+  await OtpVerification.deleteMany({ channel: 'email', email });
+  await OtpVerification.create({
+    channel: 'email',
+    email,
+    otp_hash,
+    attempts: 0,
+    verified: false,
+    expires_at
+  });
+
+  times.push(Date.now());
+  recentRequests.set(key, times);
+
+  const emailService = require('./emailService');
+  if (emailService.isConfigured()) {
+    try {
+      const sendMail = emailService.createEmailService();
+      await sendMail({
+        destination: email,
+        subject: 'Apparel Easy Patterns — Your Email Verification OTP',
+        message: `Your Apparel Easy Patterns verification code is ${otp}. This code is valid for 10 minutes. Do not share this code with anyone.`,
+        dedupe_key: `email-otp-${email}-${Date.now()}`
+      });
+    } catch (err) {
+      return { success: false, error: err.safeMessage || 'Failed to dispatch verification email.' };
+    }
+  } else if (process.env.NODE_ENV === 'production') {
+    return {
+      success: false,
+      error: 'Email OTP provider is not configured on this server. Contact store administration.'
+    };
+  }
+
+  return {
+    success: true,
+    email,
+    message: 'OTP has been sent to your email address.',
+    expires_in_seconds: Math.floor(OTP_EXPIRY_MS / 1000),
+    mock: !emailService.isConfigured() ? otp : undefined
+  };
+}
+
+async function verifyEmailOtp(rawEmail, otp) {
+  const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : '';
+  if (!email || !otp) {
+    return { success: false, error: 'Enter a valid email address and 6-digit OTP.' };
+  }
+  const trimmedOtp = String(otp).trim();
+  if (!/^\d{6}$/.test(trimmedOtp)) {
+    return { success: false, error: 'Email OTP must be exactly 6 digits.' };
+  }
+
+  const record = await OtpVerification.findOne({ channel: 'email', email, expires_at: { $gt: new Date() } });
+  if (!record) {
+    return { success: false, error: 'Email OTP has expired or was not requested. Please request a new OTP.' };
+  }
+
+  if (record.attempts >= MAX_ATTEMPTS) {
+    await OtpVerification.deleteOne({ _id: record._id });
+    return { success: false, error: 'Too many incorrect email OTP attempts. Please request a new OTP.' };
+  }
+
+  const key = 'email:' + email;
+  if (record.otp_hash !== hashOtp(trimmedOtp, key)) {
+    await OtpVerification.updateOne({ _id: record._id }, { $inc: { attempts: 1 } });
+    const remaining = MAX_ATTEMPTS - (record.attempts + 1);
+    return {
+      success: false,
+      error: `Incorrect email OTP. ${remaining > 0 ? remaining + ' attempt(s) remaining.' : 'OTP invalidated.'}`
+    };
+  }
+
+  record.verified = true;
+  await record.save();
+  return { success: true, email };
+}
+
+async function isEmailVerified(rawEmail) {
+  const email = typeof rawEmail === 'string' ? rawEmail.trim().toLowerCase() : '';
+  if (!email) return false;
+  const record = await OtpVerification.findOne({
+    channel: 'email',
+    email,
+    verified: true,
+    expires_at: { $gt: new Date() }
+  });
+  return Boolean(record);
+}
+
 module.exports = {
   sendOtp,
   verifyOtp,
   isPhoneVerified,
+  sendEmailOtp,
+  verifyEmailOtp,
+  isEmailVerified,
   normalizeE164,
   _resetRateLimits: () => recentRequests.clear()
 };

@@ -92,6 +92,8 @@ async function getCheckoutPage(
 
   const trialLimitError = require('../services/trialQuantity').validateItems(cart);
   if (trialLimitError) return res.status(400).send(trialLimitError);
+  const DeliverySettings = require('../models/mongo/DeliverySettings');
+  const deliverySettings = await DeliverySettings.findOne({ key: 'default' }).lean() || {};
   res.render(
     'checkout',
     {
@@ -105,6 +107,8 @@ async function getCheckoutPage(
 
       gstRate:
         gstRate,
+      freeDeliveryEnabled: deliverySettings.free_delivery_enabled !== false,
+      freeDeliveryThreshold: Number(deliverySettings.free_delivery_threshold ?? 15000),
     }
   );
 }
@@ -852,6 +856,7 @@ async function postCheckout(
         selected_formats: orderItemFormats,
         selected_sizes: item.selected_sizes || [],
         physical_sizes: item.physical_sizes || [],
+        mini_marker_sizes: Array.isArray(item.mini_marker_sizes) ? item.mini_marker_sizes : [],
         additional_size_price: Number(product.additional_size_price || 0),
 
         product_id:
@@ -870,6 +875,7 @@ async function postCheckout(
 
               file_price:
                 require('../services/markerOptions').filePrice(product,selectedFiles,file),
+              large_size_file_price: file.large_size_file_price != null ? Number(file.large_size_file_price) : null,
               price_per_selected_size: !require('../services/markerOptions').isMarker(file) && file.price_per_selected_size === true,
 
             })
@@ -927,8 +933,13 @@ async function postCheckout(
     const destination=deliveryRequired
       ? await require('../services/deliveryService').destination({state,city})
       : {};
+    const DeliverySettings = require('../models/mongo/DeliverySettings');
+    const deliverySettings = await DeliverySettings.findOne({ key: 'default' }).lean() || {};
+    const freeDeliveryEnabled = deliverySettings.free_delivery_enabled !== false;
+    const freeDeliveryThreshold = Number(deliverySettings.free_delivery_threshold ?? 15000);
+    const freeDeliveryApplied = Boolean(deliveryRequired && freeDeliveryEnabled && productSubtotal > freeDeliveryThreshold);
     const courierCharge=0;
-    const deliveryInfo={...destination,zone:destination.region || ''};
+    const deliveryInfo={...destination,zone:destination.region || '',free_delivery_applied:freeDeliveryApplied};
 
     /*
     =======================================================
@@ -1002,7 +1013,9 @@ async function postCheckout(
           tax_amount: Number(taxAmount.toFixed(2)),
           grand_total: Number(grandTotal.toFixed(2)),
           delivery_required: deliveryRequired,
-          shipping_arranged_separately:deliveryRequired,
+          free_delivery_applied: freeDeliveryApplied,
+          free_delivery_threshold: freeDeliveryThreshold,
+          shipping_arranged_separately: deliveryRequired && !freeDeliveryApplied,
         },
       };
 
@@ -1022,16 +1035,17 @@ async function postCheckout(
         shipping_address:deliveryRequired?address:'',shipping_city:deliveryRequired?city:'',shipping_state:deliveryRequired?state:'',
         courier_id:'',courier_name:'',
         delivery_charge:courierCharge,
+        free_delivery_applied:freeDeliveryApplied,
         customer_selected_courier:false,
         delivery_flow_version:3,
         destination_region_id:destination.region_id, destination_region:destination.region,dispatch_location:destination.dispatch_location,
-        shipping_arranged_separately:deliveryRequired,
-        shipping_payment_status:deliveryRequired?'not_collected':'not_applicable',
+        shipping_arranged_separately:deliveryRequired && !freeDeliveryApplied,
+        shipping_payment_status:deliveryRequired?(freeDeliveryApplied?'not_applicable':'not_collected'):'not_applicable',
         courier_booking_status:deliveryRequired?'not_booked':'not_required',
 
         account_customer_id:accountCustomer?._id,
         customer_snapshot: {name:customerPayload.name,email,phone:customerPhone},
-        courier_payment_separate: deliveryRequired,
+        courier_payment_separate: deliveryRequired && !freeDeliveryApplied,
         customer_id:
           customer._id,
 

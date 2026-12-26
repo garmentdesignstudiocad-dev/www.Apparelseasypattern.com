@@ -1343,7 +1343,13 @@
 
     // Pricing setup
     const basePrice = Number(product.base_price || 0);
+    const largeDigitalPrice = product.large_size_digital_price != null ? Number(product.large_size_digital_price) : null;
+    const digitalTierEnabled = product.digital_tier_enabled === true || largeDigitalPrice !== null || Boolean(product.digital_size_prices && product.digital_size_prices.length);
     const physicalPrice = Number(product.physical_price ?? 0);
+    const largePhysicalPrice = product.large_size_physical_price != null ? Number(product.large_size_physical_price) : null;
+    const miniMarkerIncludedSizes = Math.max(1, Math.min(20, Number(product.mini_marker_included_sizes || 4)));
+    const storeFreeDeliveryEnabled = typeof freeDeliveryEnabled === 'undefined' ? true : Boolean(freeDeliveryEnabled);
+    const storeFreeDeliveryThreshold = typeof freeDeliveryThreshold !== 'undefined' ? Number(freeDeliveryThreshold) : 15000;
     const configuredSizes = _dualSizes.canonicalizeSizes(product.available_sizes || [], product);
 
     const mappedFormats = typeof digitalAvailability !== 'undefined' ? digitalAvailability : {};
@@ -1477,15 +1483,20 @@
                   <span>★</span> Special Trial Offer
                 </div>
                 <h3 style="margin:0 0 4px;font-size:15px;font-weight:700;color:#0B192C;">
-                  Claim 1 Free Basic Digital Pattern Size
+                  Claim 1 Free Printed Pattern Sample (Recycled Paper)
                 </h3>
                 <p style="margin:0;font-size:12.5px;color:#475569;line-height:1.4;">
-                  One email and one mobile number can claim one free basic pattern overall, for one style and one size. Contact details are not verified.
+                  First-time verified accounts (within 24h) or paid orders &ge; ₹2,000 can claim one free single-size printed pattern + 1-page basic chart. No free CAD/PDF download.
                 </p>
               </div>
-              <button type="button" id="btnOpenFreePatternModal" class="fashion-btn" style="background:#EA580C;color:#FFFFFF;border:none;padding:8px 16px;border-radius:8px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;align-self:center;">
-                Claim Free Size &rarr;
-              </button>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-self:center;">
+                <a href="/free-claim" class="fashion-btn" style="background:#EA580C;color:#FFFFFF;border:none;padding:8px 16px;border-radius:8px;font-size:12.5px;font-weight:700;text-decoration:none;white-space:nowrap;">
+                  Verified Free Claim &rarr;
+                </a>
+                <button type="button" id="btnOpenFreePatternModal" class="fashion-btn" style="background:#FFF;color:#9A3412;border:1px solid #EA580C;padding:8px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">
+                  Quick Modal
+                </button>
+              </div>
             </div>
           </div>
 
@@ -1717,9 +1728,10 @@
               </div>
             <% } %>
             <% measurementFiles.forEach(file => { %>
+              <% const effLargeMeas = file.large_size_file_price != null ? Number(file.large_size_file_price) : (product.measurement_large_price != null ? Number(product.measurement_large_price) : null); %>
               <label class="ref-option-card">
-                <input type="checkbox" class="measurement-file" value="<%= file._id %>" data-price="<%= file.file_price %>" data-per-size="<%= file.price_per_selected_size === true %>">
-                <span><%= file.file_name %> &mdash; &#8377;<%= Number(file.file_price).toLocaleString('en-IN') %><%= file.price_per_selected_size ? ' per selected size' : '' %></span>
+                <input type="checkbox" class="measurement-file" value="<%= file._id %>" data-price="<%= file.file_price %>" data-large-price="<%= effLargeMeas != null ? effLargeMeas : '' %>" data-per-size="<%= file.price_per_selected_size === true %>">
+                <span><%= file.file_name %> &mdash; &#8377;<%= Number(file.file_price).toLocaleString('en-IN') %><%= file.price_per_selected_size ? (effLargeMeas != null ? ' (XS–2XL) / ₹' + effLargeMeas.toLocaleString('en-IN') + ' (3XL–12XL) per size' : ' per selected size') : '' %></span>
               </label>
             <% }) %>
             <a href="#measurement-size-chart-section">View size reference</a>
@@ -1876,16 +1888,21 @@
 
               <div class="ref-size-pills-row" id="physSizePillsRow" role="group" aria-label="Physical Pattern Size Options">
                 <% configuredSizes.forEach(size => { %>
+                  <%
+                    const _physOverride = product.size_prices?.find(row => _dualSizes.isSizeMatch(row.size, size, '', product))?.price;
+                    const _isPhysExt = _dualSizes.isExtendedSize ? _dualSizes.isExtendedSize(size, product) : /^(?:[3-9]|1[0-2])xl$/i.test(size);
+                    const _effPhysPrice = _physOverride != null ? Number(_physOverride) : (_isPhysExt && largePhysicalPrice != null ? largePhysicalPrice : physicalPrice);
+                  %>
                   <label class="ref-size-pill" data-phys-size="<%= size %>">
                     <input
                       type="checkbox"
                       name="physical_sizes"
                       class="phys-size-check"
                       value="<%= size %>"
-                      data-price="<%= product.size_prices?.find(row => _dualSizes.isSizeMatch(row.size, size, '', product))?.price ?? physicalPrice %>"
+                      data-price="<%= _effPhysPrice %>"
                       style="position:absolute;opacity:0;pointer-events:none;"
                     >
-                    <span><%= _dualSizes.displaySize(size, product) %><small style="display:block;font-size:10px;font-weight:600;">&#8377;<%= Number(product.size_prices?.find(row => _dualSizes.isSizeMatch(row.size, size, '', product))?.price ?? physicalPrice).toLocaleString('en-IN') %></small></span>
+                    <span><%= _dualSizes.displaySize(size, product) %><small style="display:block;font-size:10px;font-weight:600;">&#8377;<%= Number(_effPhysPrice).toLocaleString('en-IN') %></small></span>
                   </label>
                 <% }) %>
               </div>
@@ -1923,10 +1940,24 @@
               Basic solid-fabric consumption markers for the selected garment and size.
             </p>
 
-            <label class="marker-file-card"><input type="checkbox" id="miniMarkerOption" data-price="<%= product.mini_marker_price || 0 %>" data-files="<%= JSON.stringify(miniMarkerFiles.map(f=>String(f._id))) %>" <%= miniMarkerFiles.length && product.mini_marker_price > 0 ? '' : 'disabled' %>>
-              <strong>Fabric Consumption Mini Marker</strong>
+            <label class="marker-file-card"><input type="checkbox" id="miniMarkerOption" data-price="<%= product.mini_marker_price || 0 %>" data-included-sizes="<%= miniMarkerIncludedSizes %>" data-files="<%= JSON.stringify(miniMarkerFiles.map(f=>String(f._id))) %>" <%= miniMarkerFiles.length && product.mini_marker_price > 0 ? '' : 'disabled' %>>
+              <strong>Fabric Consumption Mini Marker (Includes up to <%= miniMarkerIncludedSizes %> Selected Sizes)</strong>
               <span><%= product.mini_marker_price > 0 ? 'INR '+Number(product.mini_marker_price).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'Price not configured' %><%= miniMarkerFiles.length ? '' : ' - Upload pending' %></span>
-            </label><p class="marker-notice-box">Optional PDF/CAD marker bundle. Downloads are available only after verified payment.</p>
+            </label>
+            <div id="miniMarkerSizesWrap" style="display:none;margin:10px 0;padding:10px 12px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px">
+              <div style="font-size:12px;font-weight:700;color:#0B192C;margin-bottom:6px">
+                Select up to <%= miniMarkerIncludedSizes %> sizes for your Mini Marker bundle (<span id="miniMarkerSizeCount">0</span>/<%= miniMarkerIncludedSizes %>):
+              </div>
+              <div class="ref-size-pills-row" id="miniMarkerSizePills">
+                <% configuredSizes.forEach((size, idx) => { %>
+                  <label class="ref-size-pill <%= idx < miniMarkerIncludedSizes ? 'selected' : '' %>" data-marker-size="<%= size %>">
+                    <input type="checkbox" class="mini-marker-size-check" value="<%= size %>" <%= idx < miniMarkerIncludedSizes ? 'checked' : '' %> style="position:absolute;opacity:0;pointer-events:none;">
+                    <span><%= _dualSizes.displaySize(size, product) %></span>
+                  </label>
+                <% }) %>
+              </div>
+            </div>
+            <p class="marker-notice-box">Optional PDF/CAD marker bundle for up to <%= miniMarkerIncludedSizes %> sizes. Downloads are available only after verified payment.</p>
           </div>
 
           <!-- SEPARATE ENQUIRY SECTION — CUSTOMIZE MARKERS (Owner PowerPoint Slide 9, 11) -->
@@ -2595,9 +2626,16 @@
     <script id="pattern-config" type="application/ld+json"><%- JSON.stringify({
       id: String(product._id),
       base: basePrice,
+      digitalTierEnabled,
+      largeDigital: largeDigitalPrice,
+      digitalSizePrices: product.digital_size_prices || [],
       digitalAvailability: mappedFormats,
       extra: Number(product.additional_size_price || 0),
       physical: physicalPrice,
+      largePhysical: largePhysicalPrice,
+      miniMarkerIncludedSizes,
+      freeDeliveryEnabled: storeFreeDeliveryEnabled,
+      freeDeliveryThreshold: storeFreeDeliveryThreshold,
       trial: Number(product.trial_price || 0),
       formatPricing: fp,
       bundlePrice: bundlePrice,
@@ -2616,7 +2654,7 @@
   <!-- Interactive Client-side Logic -->
   <script>
   (() => {
-    const sizeDisplayMap = <%- JSON.stringify(Object.fromEntries(configuredSizes.map(size => [size, (typeof dualSizes !== 'undefined' ? dualSizes.displaySize(size, product) : size)]))) %>;
+    const sizeDisplayMap = <%- JSON.stringify(Object.fromEntries((typeof configuredSizes !== 'undefined' ? configuredSizes : []).map(size => [size, (typeof dualSizes !== 'undefined' ? dualSizes.displaySize(size, product) : size)]))) %>;
     // 1. Multi-Photo Gallery & Front/Back Switching
     const mainImg = document.getElementById('mainProductImage');
     const thumbs = document.querySelectorAll('.ref-thumb-btn');
@@ -3213,11 +3251,28 @@
       const hasPhysical = isPhysical && selectedPhysSizes.length > 0;
       const hasTechPack = Boolean(techPackInput && techPackInput.checked && !techPackInput.disabled);
 
+      function isExtClientSize(size) {
+        const clean = String(size || '').trim().toLowerCase();
+        if (['3xl', '4xl', '5xl', '6xl', '7xl', '8xl', '9xl', '10xl', '11xl', '12xl', '48', '50', '52', '54', '56'].includes(clean)) return true;
+        const m = /^(\d{1,2})xl$/i.exec(clean);
+        return Boolean(m && Number(m[1]) >= 3);
+      }
+
       // 1. Soft Copy Calculation
       let softCopyCost = 0;
       if (hasDigital) {
-        const extraPerSize = config.extra !== undefined ? Number(config.extra) : Number(config.bundlePrice ?? basePrice);
-        softCopyCost = (Math.round(basePrice * 100) + Math.max(0, selectedSoftSizes.length - 1) * Math.round(extraPerSize * 100)) / 100;
+        const usesTiers = config.digitalTierEnabled || config.largeDigital != null || (Array.isArray(config.digitalSizePrices) && config.digitalSizePrices.length > 0);
+        if (usesTiers) {
+          softCopyCost = selectedSoftSizes.reduce((sum, size) => {
+            const ov = (config.digitalSizePrices || []).find(r => String(r.size || '').trim().toLowerCase() === String(size).trim().toLowerCase());
+            if (ov && ov.price != null) return sum + Number(ov.price);
+            if (isExtClientSize(size) && config.largeDigital != null) return sum + Number(config.largeDigital);
+            return sum + Number(basePrice);
+          }, 0);
+        } else {
+          const extraPerSize = config.extra !== undefined ? Number(config.extra) : Number(config.bundlePrice ?? basePrice);
+          softCopyCost = (Math.round(basePrice * 100) + Math.max(0, selectedSoftSizes.length - 1) * Math.round(extraPerSize * 100)) / 100;
+        }
       }
 
       const sumSoftCopyRow = document.getElementById('sumSoftCopyRow');
@@ -3331,14 +3386,40 @@
       // Subtotal calculation
       const mini = document.getElementById('miniMarkerOption');
       const miniCost = mini?.checked ? Number(mini.dataset.price) : 0;
-      const measurementCost = Array.from(document.querySelectorAll('.measurement-file')).filter(input=>input.checked).reduce((sum,input)=>sum + Number(input.dataset.price) * (input.dataset.perSize === 'true' ? selectedSoftSizes.length : 1),0);
+      const miniSizesWrap = document.getElementById('miniMarkerSizesWrap');
+      if (miniSizesWrap) miniSizesWrap.style.display = mini?.checked ? 'block' : 'none';
+      const checkedMarkerSizes = Array.from(document.querySelectorAll('.mini-marker-size-check:checked')).map(c => c.value);
+      const miniCountEl = document.getElementById('miniMarkerSizeCount');
+      if (miniCountEl) miniCountEl.textContent = String(checkedMarkerSizes.length);
+      const measurementCost = Array.from(document.querySelectorAll('.measurement-file')).filter(input=>input.checked).reduce((sum,input)=>{
+        const baseF = Number(input.dataset.price || 0);
+        const largeF = input.dataset.largePrice !== undefined && input.dataset.largePrice !== '' ? Number(input.dataset.largePrice) : null;
+        if (input.dataset.perSize !== 'true') return sum + baseF;
+        return sum + selectedSoftSizes.reduce((s, size) => s + ((largeF !== null && isExtClientSize(size)) ? largeF : baseF), 0);
+      },0);
       const measurementSummary = document.getElementById('sumMeasurementPrice');
       const measurementRow = document.getElementById('sumMeasurementRow');
       if (measurementSummary) measurementSummary.textContent = '₹' + measurementCost.toLocaleString('en-IN');
       if (measurementRow) measurementRow.style.display = measurementCost > 0 ? 'flex' : 'none';
       const subtotal = softCopyCost + physicalCost + techPackCost + miniCost + trialCost + measurementCost;
       const markerSummary = document.getElementById('sumMarkerStatus');
-      if(markerSummary) markerSummary.textContent = miniCost ? 'Fabric Consumption Mini Marker: INR '+miniCost.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'No mini marker selected';
+      if(markerSummary) markerSummary.textContent = miniCost ? ('Fabric Consumption Mini Marker (' + (checkedMarkerSizes.length || Number(config.miniMarkerIncludedSizes || 4)) + ' sizes): ₹' + miniCost.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) : 'No mini marker selected';
+
+      const courierStatus = document.getElementById('sumCourierStatus');
+      if (courierStatus) {
+        const hasPhysicalOrder = hasPhysical || trialQty > 0;
+        const threshold = Number(config.freeDeliveryThreshold ?? 15000);
+        if (!hasPhysicalOrder) {
+          courierStatus.textContent = 'Digital Delivery (No Courier)';
+          courierStatus.style.color = '';
+        } else if (config.freeDeliveryEnabled !== false && subtotal > threshold) {
+          courierStatus.textContent = 'FREE Delivery across India (Order above ₹' + threshold.toLocaleString('en-IN') + ')';
+          courierStatus.style.color = '#059669';
+        } else {
+          courierStatus.textContent = 'Calculated at checkout (Free above ₹' + threshold.toLocaleString('en-IN') + ')';
+          courierStatus.style.color = '';
+        }
+      }
 
       // 18% GST calculation
       const tax = Math.round(subtotal * gstRate) / 100;
@@ -3354,6 +3435,17 @@
 
     document.querySelectorAll('.measurement-file').forEach(input=>input.addEventListener('change', syncDigitalSizeAvailability));
     document.getElementById('miniMarkerOption')?.addEventListener('change', recalculateTotals);
+    document.querySelectorAll('.mini-marker-size-check').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const maxSizes = Number(document.getElementById('miniMarkerOption')?.dataset.includedSizes || 4);
+        const checked = document.querySelectorAll('.mini-marker-size-check:checked');
+        if (checked.length > maxSizes) {
+          cb.checked = false;
+        }
+        cb.closest('.ref-size-pill')?.classList.toggle('selected', cb.checked);
+        recalculateTotals();
+      });
+    });
     const trialCard = document.getElementById('trialSampleCard');
     const trialCheck = document.getElementById('trial-sample-option');
     const trialCheckMark = document.getElementById('trialSampleCheckMark');
@@ -3487,6 +3579,18 @@
         return;
       }
 
+      const hasMarkerSizePicker = document.querySelectorAll('.mini-marker-size-check').length > 0;
+      const selectedMiniMarkerSizes = hasMiniMarker && hasMarkerSizePicker
+        ? Array.from(document.querySelectorAll('.mini-marker-size-check:checked')).map(c => c.value)
+        : undefined;
+      if (hasMiniMarker && hasMarkerSizePicker && (!selectedMiniMarkerSizes.length || selectedMiniMarkerSizes.length > Number(config.miniMarkerIncludedSizes || 4))) {
+        if (errBanner) {
+          errBanner.textContent = 'Select between 1 and ' + Number(config.miniMarkerIncludedSizes || 4) + ' sizes for Mini Marker.';
+          errBanner.style.display = 'block';
+        }
+        return;
+      }
+
       if (btnAdd) btnAdd.disabled = true;
       if (btnBuy) btnBuy.disabled = true;
 
@@ -3499,6 +3603,7 @@
         product_id: config.id,
         selected_sizes: selectedSoftSizes,
         physical_sizes: selectedPhysSizes,
+        ...(hasMiniMarker && hasMarkerSizePicker && selectedMiniMarkerSizes ? { mini_marker_sizes: selectedMiniMarkerSizes } : {}),
         printable_selected: hasDigital,
         selected_formats: selectedFormats,
         quantity: hasDigital || hasTechPack || hasMiniMarker || measurementInputs.length ? 1 : 0,

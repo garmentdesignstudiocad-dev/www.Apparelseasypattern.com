@@ -162,6 +162,7 @@ app.use('/',require('./routes/seo'));
 app.use('/', require('./routes/receipts'));
 app.use('/', require('./routes/downloads'));
 app.use('/', require('./routes/freePattern'));
+app.use('/', require('./routes/freeClaim'));
 app.use(require('./middleware/patternStorefront'));
 app.use('/',require('./routes/patternUpdates'));
 app.use('/', require('./routes/classEnquiries'));
@@ -180,6 +181,7 @@ const cartRouter = require('./routes/cart');
 const classesRouter = require('./routes/classes');
 const adminClassesRouter = require('./routes/adminClasses');
 const adminSettingsRouter = require('./routes/adminSettings');
+const adminFreeClaimsRouter = require('./routes/adminFreeClaims');
 
 // Optional remote demo admin access restriction gate
 if (process.env.REMOTE_ADMIN_ACCESS_KEY) {
@@ -211,6 +213,7 @@ app.use('/admin', require('./routes/adminPaidAccess'));
 app.use('/admin/settings/appearance', require('./routes/adminAppearance'));
 app.use('/admin/content', require('./routes/adminContent'));
 app.use('/admin/settings', adminSettingsRouter);
+app.use('/admin/free-claims', adminFreeClaimsRouter);
 app.use('/admin', require('./routes/adminLearning'));
 app.use('/admin', require('./routes/adminBusiness'));
 app.use('/admin', adminRouter);

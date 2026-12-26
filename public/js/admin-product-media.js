@@ -121,8 +121,8 @@
       say('File "' + file.name + '" not selected. Use real JPG, PNG, or WebP image files.');
       return false;
     }
-    if (file.size > 10 * 1024 * 1024) {
-      say('File "' + file.name + '" exceeds 10 MB limit (' + formatBytes(file.size) + ').');
+    if (file.size > 100 * 1024 * 1024) {
+      say('File "' + file.name + '" exceeds 100 MB limit (' + formatBytes(file.size) + ').');
       return false;
     }
     return true;

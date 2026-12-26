@@ -69,7 +69,7 @@ router.use((req, res, next) => {
     uploadProductMedia(req, res, error => {
       if (error) {
         if (error.code === 'LIMIT_FILE_SIZE') {
-          return res.status(413).send('Uploaded media exceeds the server file size limit (10 MB per photo/PDF, 100 MB per video). Existing photos were preserved.');
+          return res.status(413).send('Uploaded media exceeds the server file size limit (100 MB per photo, 500 MB per video, 10 MB per PDF). Existing photos were preserved.');
         }
         return res.status(400).send('Upload failed. Use JPG, PNG or WebP photos, MP4/WebM video, or a PDF size chart. Reload the editor to try again.');
       }
@@ -146,9 +146,15 @@ function parseProductPayload(body) {
     slug: String(body?.slug || '').trim() || buildSlug(name),
     description: String(body?.description || '').trim(),
     base_price: Number(body?.base_price || 0),
+    digital_tier_enabled: body?.digital_tier_enabled === 'on' || body?.digital_tier_enabled === true || body?.digital_tier_enabled === '1',
+    ...(body?.large_size_digital_price !== undefined ? { large_size_digital_price: String(body.large_size_digital_price).trim() === '' ? null : Number(body.large_size_digital_price) } : {}),
     additional_size_price: Number(body?.additional_size_price || 0),
     physical_price: Number(body?.physical_price || 0),
+    ...(body?.large_size_physical_price !== undefined ? { large_size_physical_price: String(body.large_size_physical_price).trim() === '' ? null : Number(body.large_size_physical_price) } : {}),
     trial_price: Number(body?.trial_price || 0),
+    ...(body?.measurement_standard_price !== undefined ? { measurement_standard_price: String(body.measurement_standard_price).trim() === '' ? null : Number(body.measurement_standard_price) } : {}),
+    ...(body?.measurement_large_price !== undefined ? { measurement_large_price: String(body.measurement_large_price).trim() === '' ? null : Number(body.measurement_large_price) } : {}),
+    ...(body?.mini_marker_included_sizes !== undefined && String(body.mini_marker_included_sizes).trim() !== '' ? { mini_marker_included_sizes: Math.max(1, Math.min(20, Math.round(Number(body.mini_marker_included_sizes) || 4))) } : {}),
     format_pricing: {
       dxf: Number(body?.format_dxf_price !== undefined && body?.format_dxf_price !== '' ? body.format_dxf_price : (Number(body?.base_price) || 399)),
       hpgl: Number(body?.format_hpgl_price !== undefined && body?.format_hpgl_price !== '' ? body.format_hpgl_price : (Number(body?.base_price) || 399)),
@@ -180,11 +186,13 @@ function parseProductPayload(body) {
 
 function parseFilePayload(body) {
   const price = body?.file_price;
+  const largePrice = body?.large_size_file_price;
   return {
     ...(body.purpose!==undefined?{purpose:body.purpose,watermark_pdf:body.watermark_pdf==='on' && ['specs','tech_pack'].includes(body.purpose)}:{}),
     file_name: String(body?.file_name || '').trim(),
     file_type: String(body?.file_type || '').trim(),
     ...(price !== undefined && String(price).trim() !== '' ? { file_price: Number(price) } : {}),
+    ...(largePrice !== undefined ? { large_size_file_price: String(largePrice).trim() === '' ? null : Number(largePrice) } : {}),
     price_per_selected_size: body?.price_per_selected_size === 'on' || body?.price_per_selected_size === true || body?.price_per_selected_size === '1',
     active: body?.active === 'on' || body?.active === true || body?.active === '1',
   };
@@ -625,6 +633,13 @@ router.get('/products/:id/edit', adminAuth, async (req, res) => {
         || productFiles.find(file => file.purpose === 'tech_pack' && file.active);
       if (techFile) product.tech_pack_price = techFile.file_price;
     }
+    if (product.measurement_standard_price == null || product.measurement_large_price == null) {
+      const measFile = productFiles.find(file => (file.upload_slot === 'measurement' || file.upload_slot === 'measurement_pdf' || (file.purpose === 'specs' && !/^marker/.test(file.upload_slot || ''))) && file.active);
+      if (measFile) {
+        if (product.measurement_standard_price == null && measFile.file_price != null) product.measurement_standard_price = measFile.file_price;
+        if (product.measurement_large_price == null && measFile.large_size_file_price != null) product.measurement_large_price = measFile.large_size_file_price;
+      }
+    }
     product.mappedFiles=(product.digital_file_map || []).map(({format,size,file,original_name})=>({format,size,fileType:path.extname(file).slice(1),fileName:original_name || ''}));
     product.mappedFileSizes=product.mappedFiles.map(file=>file.size);
     const dualSizes = require('../services/dualSizeService');
@@ -691,19 +706,29 @@ router.post('/products/:id/edit', adminAuth, async (req, res) => {
     // Blank Admin prices must not convert existing null values to zero.
     for (const field of [
       'base_price',
+      'large_size_digital_price',
       'additional_size_price',
       'physical_price',
-      'trial_price'
+      'large_size_physical_price',
+      'trial_price',
+      'measurement_standard_price',
+      'measurement_large_price'
     ]) {
       if (req.body[field] === undefined ||
           String(req.body[field]).trim() === '') {
         productForm[field] = product[field];
       }
     }
+    if (req.body.digital_tier_enabled === undefined && req.body.pattern_configuration !== '1') {
+      productForm.digital_tier_enabled = product.digital_tier_enabled;
+    }
 
     const hasTechPackPrice = req.body.tech_pack_price !== undefined && String(req.body.tech_pack_price).trim() !== '';
     const publishTechPackPrice = hasTechPackPrice || product.editor_draft?.tech_pack_price !== undefined;
     if (!hasTechPackPrice) productForm.tech_pack_price = product.editor_draft?.tech_pack_price ?? product.tech_pack_price;
+    const hasMeasPrice = (req.body.measurement_standard_price !== undefined && String(req.body.measurement_standard_price).trim() !== '')
+      || (req.body.measurement_large_price !== undefined && String(req.body.measurement_large_price).trim() !== '');
+    const publishMeasurementPrice = hasMeasPrice || product.editor_draft?.measurement_standard_price !== undefined || product.editor_draft?.measurement_large_price !== undefined;
 
     const adminAction = String(req.body.admin_action || '');
     if (adminAction === 'save') {
@@ -796,7 +821,7 @@ router.post('/products/:id/edit', adminAuth, async (req, res) => {
       if (candidate.option_images !== undefined) product.markModified('option_images');
       if (candidate.pdf_previews !== undefined) product.markModified('pdf_previews');
       await product.validate();
-      if (adminAction === 'activate') await require('../services/productDocumentDraft').publish(product, { syncTechPackPrice: publishTechPackPrice });
+      if (adminAction === 'activate') await require('../services/productDocumentDraft').publish(product, { syncTechPackPrice: publishTechPackPrice, syncMeasurementPrice: publishMeasurementPrice });
     }
     await publishProductMedia(req);
     await product.save();
@@ -1058,7 +1083,10 @@ router.post('/products/:productId/direct-file', adminAuth, (req,res,next)=>direc
         purpose,
         upload_slot: rawFormat,
         digital_file: safeStorageName,
-        file_price: purpose === 'tech_pack' ? Number(product.tech_pack_price || 0) : 0,
+        file_price: purpose === 'tech_pack'
+          ? Number(product.tech_pack_price || 0)
+          : (rawFormat === 'measurement' && product.measurement_standard_price != null ? Number(product.measurement_standard_price) : 0),
+        ...(rawFormat === 'measurement' && product.measurement_large_price != null ? { large_size_file_price: Number(product.measurement_large_price), price_per_selected_size: true } : {}),
         active: true
       });
     }

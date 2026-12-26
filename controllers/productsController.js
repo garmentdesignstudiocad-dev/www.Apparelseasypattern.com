@@ -280,6 +280,8 @@ async function productDetails(req, res, next) {
   if (req.session) {
     req.session.leadToken ||= require('crypto').randomBytes(32).toString('hex');
   }
+  const DeliverySettings = require('../models/mongo/DeliverySettings');
+  const deliverySettings = await DeliverySettings.findOne({ key: 'default' }).lean() || {};
   res.render('product', {
     title:seoTitle,
     seoTitle,
@@ -291,6 +293,8 @@ async function productDetails(req, res, next) {
     freeAvailableSizes,
     productBreadcrumbs: classification.breadcrumbs(product),
     configuredGstRate: await require('../services/orderPricing').taxRate(),
+    freeDeliveryEnabled: deliverySettings.free_delivery_enabled !== false,
+    freeDeliveryThreshold: Number(deliverySettings.free_delivery_threshold ?? 15000),
     files,
     addons,
     optionAvailability:require('../services/patternOptions').availability(product),

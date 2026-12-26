@@ -19,9 +19,11 @@ const allowed = {
   "application/pdf": { ext: ".pdf", kind: "document" }
 };
 
+const { limitedMediaStorage, mediaLimit, MB } = require('./limitedMediaStorage');
+
 const limits = {
   fieldSize: 1024 * 1024,
-  fileSize: 100 * 1024 * 1024,
+  fileSize: 500 * MB + 1,
   files: 30,
   fields: 180,
   parts: 210
@@ -63,7 +65,8 @@ function signatureMatches(buffer, mime) {
   return false;
 }
 
-const storage = multer.diskStorage({
+const storage = limitedMediaStorage({
+  pdfLimit: 10 * MB,
   destination(req, file, cb) {
     fs.mkdir(STAGING_ROOT, { recursive: true }, err => {
       cb(err, STAGING_ROOT);
@@ -161,10 +164,7 @@ async function validateProductMedia(req, res, next) {
         await handle.close();
       }
 
-      const config = allowed[file.mimetype];
-      const maxBytes = config.kind === "video"
-        ? 100 * 1024 * 1024
-        : 10 * 1024 * 1024;
+      const maxBytes = mediaLimit(file.mimetype, 10 * MB);
 
       if (file.size > maxBytes ||
           !signatureMatches(buffer, file.mimetype)) {

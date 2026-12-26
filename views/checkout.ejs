@@ -607,6 +607,10 @@
             <span>Reward Points Discount</span>
             <strong id="reward-discount-amount">-₹0.00</strong>
           </div>
+          <div id="sub-discount-row" class="summary-row hidden" style="color:#1E40AF;">
+            <span id="sub-discount-label">Membership Discount</span>
+            <strong id="sub-discount-amount">-₹0.00</strong>
+          </div>
 
           <div id="courier-payment-summary-row" class="summary-row delivery hidden">
             <span>Courier charges</span>
@@ -672,6 +676,7 @@
       const gstRate = Number(<%- JSON.stringify(typeof gstRate !== 'undefined' ? gstRate : 0) %>);
       const freeDeliveryEnabled = <%- JSON.stringify(typeof freeDeliveryEnabled === 'undefined' ? true : Boolean(freeDeliveryEnabled)) %>;
       const freeDeliveryThreshold = Number(<%- JSON.stringify(typeof freeDeliveryThreshold !== 'undefined' ? freeDeliveryThreshold : 15000) %>);
+      const activeSubscription = <%- JSON.stringify(typeof activeSubscription !== 'undefined' && activeSubscription ? { plan_name: activeSubscription.plan_name, discount_tiers: activeSubscription.discount_tiers || [] } : null) %>;
 
       function isDeliveryRequired() {
         return cart.some(function (item) {
@@ -733,7 +738,28 @@
             rewardSelect.value = "0";
           }
         }
-        const netSubtotal = Math.max(0, productTotal - rewardDiscount);
+        const digitalOnlyTotal = cart.reduce(function (sum, item) {
+          return sum + Math.max(0, Number(item.total || 0) - Number(item.physical_quantity || 0) * Number(item.physical_price || 0) - Number(item.trial_quantity || 0) * Number(item.trial_price || 0));
+        }, 0);
+        let subDiscount = 0;
+        let subPercent = 0;
+        if (activeSubscription && Array.isArray(activeSubscription.discount_tiers) && digitalOnlyTotal > 0) {
+          const sortedTiers = [...activeSubscription.discount_tiers].sort((a, b) => Number(b.min_order_amount) - Number(a.min_order_amount));
+          const matchedTier = sortedTiers.find(t => digitalOnlyTotal >= Number(t.min_order_amount || 0));
+          if (matchedTier && Number(matchedTier.discount_percent) > 0) {
+            subPercent = Number(matchedTier.discount_percent);
+            subDiscount = Math.round(digitalOnlyTotal * subPercent) / 100;
+          }
+        }
+        const sRow = document.getElementById("sub-discount-row");
+        const sLabel = document.getElementById("sub-discount-label");
+        const sAmt = document.getElementById("sub-discount-amount");
+        if (sRow && sAmt) {
+          sRow.classList.toggle("hidden", subDiscount <= 0);
+          if (sLabel) sLabel.textContent = (activeSubscription?.plan_name || "Membership") + " Discount (" + subPercent + "%)";
+          sAmt.textContent = "-" + formatCurrency(subDiscount);
+        }
+        const netSubtotal = Math.max(0, productTotal - rewardDiscount - subDiscount);
         const rRow = document.getElementById("reward-discount-row");
         const rAmt = document.getElementById("reward-discount-amount");
         if (rRow && rAmt) {

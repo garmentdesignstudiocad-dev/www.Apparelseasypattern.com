@@ -97,6 +97,9 @@ async function getCheckoutPage(
   const rewardSummary = req.session?.customerId
     ? await require('../services/rewardPointsService').getWalletSummary(req.session.customerId)
     : null;
+  const activeSubscription = req.session?.customerId
+    ? await require('../services/subscriptionService').getActiveSubscription(req.session.customerId)
+    : null;
   res.render(
     'checkout',
     {
@@ -113,6 +116,7 @@ async function getCheckoutPage(
       freeDeliveryEnabled: deliverySettings.free_delivery_enabled !== false,
       freeDeliveryThreshold: Number(deliverySettings.free_delivery_threshold ?? 15000),
       rewardSummary,
+      activeSubscription,
     }
   );
 }
@@ -951,6 +955,9 @@ async function postCheckout(
     =======================================================
     */
 
+    const activeSub = await require('../services/subscriptionService').getActiveSubscription(accountCustomer._id);
+    const subDiscount = require('../services/subscriptionService').discountForOrder(activeSub, subtotal);
+
     let rewardRedemption = { redeemed: false, points: 0, discountAmount: 0, slab: null };
     if (req.body.reward_points && Number(req.body.reward_points) > 0) {
       try {
@@ -964,7 +971,8 @@ async function postCheckout(
       }
     }
 
-    const discountedSubtotal = Math.max(0, Number((productSubtotal - rewardRedemption.discountAmount).toFixed(2)));
+    const totalDiscount = Number((subDiscount.amount + rewardRedemption.discountAmount).toFixed(2));
+    const discountedSubtotal = Math.max(0, Number((productSubtotal - totalDiscount).toFixed(2)));
     const taxableAmount = discountedSubtotal;
 
 
@@ -1028,6 +1036,9 @@ async function postCheckout(
           destination: destination,
           product_total: Number(discountedSubtotal.toFixed(2)),
           original_subtotal: Number(productSubtotal.toFixed(2)),
+          subscription_plan_code: activeSub?.plan_code || '',
+          subscription_discount_percent: subDiscount.percent,
+          subscription_discount_amount: subDiscount.amount,
           reward_points_redeemed: rewardRedemption.points,
           reward_discount_amount: rewardRedemption.discountAmount,
           courier_charge: courierCharge,
@@ -1084,6 +1095,10 @@ async function postCheckout(
           ),
         reward_points_redeemed: rewardRedemption.points,
         reward_discount_amount: Number(rewardRedemption.discountAmount.toFixed(2)),
+        subscription_id: subDiscount.amount > 0 ? activeSub?._id : null,
+        subscription_plan_code: subDiscount.amount > 0 ? (activeSub?.plan_code || '') : '',
+        subscription_discount_percent: subDiscount.percent,
+        subscription_discount_amount: Number(subDiscount.amount.toFixed(2)),
 
         addon_total:
           Number(

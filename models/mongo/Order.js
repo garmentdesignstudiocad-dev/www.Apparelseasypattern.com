@@ -52,6 +52,23 @@ const OrderSchema = new Schema(
       type: Number,
       default: 0,
     },
+    subscription_id: {
+      type: Schema.Types.ObjectId,
+      ref: 'CustomerSubscription',
+      default: null,
+    },
+    subscription_plan_code: {
+      type: String,
+      default: '',
+    },
+    subscription_discount_percent: {
+      type: Number,
+      default: 0,
+    },
+    subscription_discount_amount: {
+      type: Number,
+      default: 0,
+    },
     refunded_at: {
       type: Date,
       default: null,

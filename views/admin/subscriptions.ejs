@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title><%= title %></title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+  <%- include('../partials/admin_header') %>
+  <main class="container section">
+    <section class="admin-hero">
+      <div>
+        <p class="eyebrow">Membership Tiers &amp; Consultations</p>
+        <h1><%= title %></h1>
+        <p class="muted">Configure Basic, Professional, and Premium plan prices, discount percentages, 30-day validity, and consultation limits. Automatic recurring debits remain disabled until separate live approval.</p>
+      </div>
+    </section>
+
+    <% if (message) { %>
+      <div class="alert <%= messageType === 'error' ? 'alert-danger' : '' %>"><%= message %></div>
+    <% } %>
+
+    <section class="card" style="margin-bottom:24px;">
+      <div class="card-body">
+        <h2 style="margin-top:0;">Subscription Plan Configuration</h2>
+        <form method="post" action="/admin/subscriptions/settings" class="admin-settings-grid">
+          <label class="full">
+            <span>
+              <input type="checkbox" name="enabled" <%= settings.enabled !== false ? 'checked' : '' %>>
+              <strong>Enable Subscriptions System</strong>
+            </span>
+          </label>
+          <% const basic = (settings.plans || []).find(p => p.code === 'basic') || {}; %>
+          <% const pro = (settings.plans || []).find(p => p.code === 'professional') || {}; %>
+          <% const prem = (settings.plans || []).find(p => p.code === 'premium') || {}; %>
+
+          <div class="full" style="border:1px solid #CBD5E1;border-radius:8px;padding:12px;">
+            <h3 style="margin-top:0;">Basic Plan</h3>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
+              <label>Price (₹ + GST)<input type="number" name="price_basic" min="1" value="<%= basic.monthly_price ?? 499 %>"></label>
+              <label>Discount (%)<input type="number" name="discount_basic" min="0" max="50" value="<%= basic.discount_tiers?.[0]?.discount_percent ?? 5 %>"></label>
+              <label>Consultations<input type="number" name="consultations_basic" min="0" max="50" value="<%= basic.consultations_limit ?? 1 %>"></label>
+              <label>Validity Days<input type="number" name="validity_basic" min="1" max="365" value="<%= basic.validity_days ?? 30 %>"></label>
+            </div>
+          </div>
+
+          <div class="full" style="border:1px solid #CBD5E1;border-radius:8px;padding:12px;">
+            <h3 style="margin-top:0;">Professional Plan</h3>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
+              <label>Price (₹ + GST)<input type="number" name="price_professional" min="1" value="<%= pro.monthly_price ?? 799 %>"></label>
+              <label>Discount (%)<input type="number" name="discount_professional" min="0" max="50" value="<%= pro.discount_tiers?.[0]?.discount_percent ?? 8 %>"></label>
+              <label>Consultations<input type="number" name="consultations_professional" min="0" max="50" value="<%= pro.consultations_limit ?? 2 %>"></label>
+              <label>Validity Days<input type="number" name="validity_professional" min="1" max="365" value="<%= pro.validity_days ?? 30 %>"></label>
+            </div>
+          </div>
+
+          <div class="full" style="border:1px solid #CBD5E1;border-radius:8px;padding:12px;">
+            <h3 style="margin-top:0;">Premium Plan</h3>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
+              <label>Price (₹ + GST)<input type="number" name="price_premium" min="1" value="<%= prem.monthly_price ?? 1500 %>"></label>
+              <label>Discount &ge; ₹10,000 (%)<input type="number" name="discount_premium_10k" min="0" max="50" value="<%= prem.discount_tiers?.find(t => t.min_order_amount === 10000)?.discount_percent ?? 12 %>"></label>
+              <label>Discount &ge; ₹25,000 (%)<input type="number" name="discount_premium_25k" min="0" max="50" value="<%= prem.discount_tiers?.find(t => t.min_order_amount === 25000)?.discount_percent ?? 15 %>"></label>
+              <label>Consultations<input type="number" name="consultations_premium" min="0" max="50" value="<%= prem.consultations_limit ?? 3 %>"></label>
+              <label>Validity Days<input type="number" name="validity_premium" min="1" max="365" value="<%= prem.validity_days ?? 30 %>"></label>
+            </div>
+          </div>
+
+          <div class="full">
+            <button type="submit" class="btn primary">Save Subscription Settings</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <section class="card" style="margin-bottom:24px;">
+      <div class="card-body">
+        <h2 style="margin-top:0;">Member Subscriptions (<%= subscriptions.length %>)</h2>
+        <% if (!subscriptions.length) { %>
+          <p class="muted">No subscriptions recorded yet.</p>
+        <% } else { %>
+          <div style="overflow-x:auto;">
+            <table style="width:100%;border-collapse:collapse;font-size:13px;">
+              <thead><tr style="background:#F8FAFC;border-bottom:2px solid #CBD5E1;text-align:left;"><th style="padding:8px;">Customer</th><th style="padding:8px;">Plan</th><th style="padding:8px;">Payment</th><th style="padding:8px;">Status</th><th style="padding:8px;">Consultations</th><th style="padding:8px;">Valid Until</th></tr></thead>
+              <tbody>
+                <% subscriptions.forEach(s => { %>
+                  <tr style="border-bottom:1px solid #E2E8F0;">
+                    <td style="padding:8px;"><strong><%= s.customer?.name || 'Member' %></strong><br><small><%= s.customer?.email || s.customer_id %></small></td>
+                    <td style="padding:8px;"><%= s.plan_name %></td>
+                    <td style="padding:8px;">₹<%= Number(s.total_amount).toLocaleString('en-IN') %> (<%= s.payment_status %>)</td>
+                    <td style="padding:8px;"><strong><%= s.status %></strong></td>
+                    <td style="padding:8px;"><%= s.consultations_used %> / <%= s.consultations_limit %></td>
+                    <td style="padding:8px;"><%= s.valid_until ? new Date(s.valid_until).toLocaleDateString('en-IN') : '-' %></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-body">
+        <h2 style="margin-top:0;">Member Consultation Requests (<%= consultations.length %>)</h2>
+        <% if (!consultations.length) { %>
+          <p class="muted">No consultations booked yet.</p>
+        <% } else { %>
+          <div style="overflow-x:auto;">
+            <table style="width:100%;border-collapse:collapse;font-size:13px;">
+              <thead><tr style="background:#F8FAFC;border-bottom:2px solid #CBD5E1;text-align:left;"><th style="padding:8px;">Member</th><th style="padding:8px;">Topic</th><th style="padding:8px;">Preferred Date</th><th style="padding:8px;">Status</th><th style="padding:8px;">Action</th></tr></thead>
+              <tbody>
+                <% consultations.forEach(c => { %>
+                  <tr style="border-bottom:1px solid #E2E8F0;">
+                    <td style="padding:8px;"><%= c.customer?.email || c.customer_id %></td>
+                    <td style="padding:8px;"><strong><%= c.topic %></strong><br><small><%= c.notes %></small></td>
+                    <td style="padding:8px;"><%= c.preferred_date || '-' %></td>
+                    <td style="padding:8px;"><%= c.status %></td>
+                    <td style="padding:8px;">
+                      <form method="post" action="/admin/subscriptions/consultations/<%= c._id %>/status" style="display:flex;gap:4px;">
+                        <select name="status">
+                          <% ['requested', 'scheduled', 'completed', 'cancelled'].forEach(st => { %>
+                            <option value="<%= st %>" <%= c.status === st ? 'selected' : '' %>><%= st %></option>
+                          <% }) %>
+                        </select>
+                        <button type="submit" class="btn small">Update</button>
+                      </form>
+                    </td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

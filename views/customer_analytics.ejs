@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %> — <%= siteSettings?.store_name || 'Apparel Easy Patterns' %></title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/customer-experience.css">
+  <link rel="stylesheet" href="/css/storefront-theme.css">
+  <%- include('partials/theme') %>
+</head>
+<body>
+  <%- include('partials/header') %>
+  <main style="max-width:1180px;margin:0 auto;padding:32px 20px 64px;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:22px;">
+      <div>
+        <div style="font-size:12px;font-weight:700;color:#D97706;text-transform:uppercase;">Account Insights</div>
+        <h1 style="margin:4px 0 6px;">Customer Analytics &amp; Insights</h1>
+        <p class="muted" style="margin:0;">Verified purchasing history, size trends, total savings, sample credits, and milestone progress.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a href="/account" class="btn ghost small">&larr; Account</a>
+        <a href="/account/rewards" class="btn ghost small">Rewards Wallet</a>
+        <a href="/account/library" class="btn primary small">My Pattern Library</a>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:24px;">
+      <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:10px;padding:16px;">
+        <div style="font-size:12px;color:#475569;">Verified Paid Orders</div>
+        <div style="font-size:26px;font-weight:800;color:#0B192C;"><%= analytics.totalOrders %></div>
+      </div>
+      <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:10px;padding:16px;">
+        <div style="font-size:12px;color:#475569;">Total Spend (Excl. GST)</div>
+        <div style="font-size:26px;font-weight:800;color:#065F46;">₹<%= Number(analytics.totalSpendExclGst || 0).toLocaleString('en-IN') %></div>
+      </div>
+      <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:10px;padding:16px;">
+        <div style="font-size:12px;color:#475569;">Total Savings Unlocked</div>
+        <div style="font-size:26px;font-weight:800;color:#D97706;">₹<%= Number(analytics.totalSavings || 0).toLocaleString('en-IN') %></div>
+      </div>
+      <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:10px;padding:16px;">
+        <div style="font-size:12px;color:#475569;">Reward Balance &amp; Sample Credit</div>
+        <div style="font-size:19px;font-weight:800;color:#1E40AF;"><%= analytics.pointsBalance.toLocaleString('en-IN') %> pts &middot; ₹<%= analytics.availableSampleCredit.toLocaleString('en-IN') %></div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+      <section style="background:#FFF;border:1px solid #E2E8F0;border-radius:12px;padding:20px;">
+        <h2 style="margin:0 0 12px;font-size:18px;">Purchase Mix &amp; Top Sizes</h2>
+        <p style="font-size:13.5px;margin:0 0 8px;">Soft Copy Lines: <strong><%= analytics.optionBreakdown.softCopyItems %></strong> &middot; Hard Copy Units: <strong><%= analytics.optionBreakdown.physicalItems %></strong> &middot; Trial Samples: <strong><%= analytics.optionBreakdown.trialItems %></strong></p>
+        <p style="font-size:13.5px;margin:0 0 12px;">Download Actions Logged: <strong><%= analytics.downloadsCount %></strong> &middot; Factory Projects: <strong><%= analytics.projectsCount %></strong></p>
+        <% if (analytics.topSizes.length) { %>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <% analytics.topSizes.forEach(s => { %>
+              <span style="padding:4px 10px;background:#F1F5F9;border-radius:16px;font-size:12.5px;font-weight:700;">Size <%= s.size %> (<%= s.count %>)</span>
+            <% }) %>
+          </div>
+        <% } else { %>
+          <p class="muted" style="font-size:13px;">Size preferences will appear here once paid orders are placed.</p>
+        <% } %>
+      </section>
+
+      <section style="background:#FFF;border:1px solid #E2E8F0;border-radius:12px;padding:20px;">
+        <h2 style="margin:0 0 12px;font-size:18px;">Recommended For You</h2>
+        <% if (!recommendations.length) { %>
+          <p class="muted" style="font-size:13px;">Browse our published catalog to see pattern recommendations tailored to your studio.</p>
+        <% } else { %>
+          <div style="display:grid;gap:10px;">
+            <% recommendations.forEach(r => { %>
+              <a href="/product/<%= r.slug %>" style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid #E2E8F0;border-radius:8px;text-decoration:none;color:inherit;">
+                <span><strong><%= r.name %></strong> <small style="color:#475569;">(<%= r.department %>)</small></span>
+                <strong style="color:#065F46;">₹<%= Number(r.base_price || 0).toLocaleString('en-IN') %></strong>
+              </a>
+            <% }) %>
+          </div>
+        <% } %>
+      </section>
+    </div>
+  </main>
+  <%- include('partials/footer') %>
+</body>
+</html>

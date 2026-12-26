@@ -117,6 +117,34 @@
         <% } %>
       </section>
     </div>
+
+    <% if (typeof milestoneData !== 'undefined' && milestoneData) { %>
+      <section class="rw-card" style="margin-top:22px;">
+        <h2>Purchase Milestone Rewards</h2>
+        <p style="font-size:13px;color:#475569;margin:0 0 14px;">
+          Cumulative verified spend: <strong>₹<%= Number(milestoneData.cumulativeSpend || 0).toLocaleString('en-IN') %></strong>.
+          <% if (milestoneData.nextTier) { %>
+            Spend <strong>₹<%= Number(milestoneData.nextTier.remaining || 0).toLocaleString('en-IN') %></strong> more to unlock <strong><%= milestoneData.nextTier.title %></strong> (+<%= milestoneData.nextTier.bonus_points.toLocaleString('en-IN') %> bonus pts)!
+          <% } else { %>
+            All top studio purchase milestones unlocked!
+          <% } %>
+        </p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
+          <% (milestoneData.tiers || []).forEach(tier => { %>
+            <div style="border:1px solid <%= tier.unlocked ? '#A7F3D0' : '#E2E8F0' %>;background:<%= tier.unlocked ? '#ECFDF5' : '#F8FAFC' %>;border-radius:10px;padding:12px;">
+              <div style="font-size:12px;font-weight:800;color:<%= tier.unlocked ? '#065F46' : '#0B192C' %>;"><%= tier.title %></div>
+              <div style="font-size:12px;color:#475569;margin:4px 0 8px;">Bonus: <strong>+<%= tier.bonus_points.toLocaleString('en-IN') %> pts</strong></div>
+              <div style="background:#E2E8F0;height:6px;border-radius:4px;overflow:hidden;">
+                <div style="background:<%= tier.unlocked ? '#059669' : '#D97706' %>;height:100%;width:<%= tier.progress_percent %>%;"></div>
+              </div>
+              <div style="font-size:11px;margin-top:6px;font-weight:700;color:<%= tier.unlocked ? '#065F46' : '#92400E' %>;">
+                <%= tier.unlocked ? 'Unlocked & Credited' : tier.progress_percent + '% Complete' %>
+              </div>
+            </div>
+          <% }) %>
+        </div>
+      </section>
+    <% } %>
   </main>
 
   <%- include('partials/footer') %>

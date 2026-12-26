@@ -2606,6 +2606,44 @@
       </div>
     </div>
 
+    <!-- Pattern Update Alerts + Customer Recommendations + Compare (Phase 6) -->
+    <section class="pd-recommendations-wrap" style="max-width:1280px;margin:32px auto;padding:0 20px;">
+      <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:18px 20px;margin-bottom:24px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
+        <div>
+          <strong style="font-size:15px;color:#0B192C;display:block;margin-bottom:4px;">Pattern Tools &amp; Update Notifications</strong>
+          <span style="font-size:13px;color:#475569;">Get notified if CAD files or grading charts for <strong><%= product.name %></strong> are updated, compare patterns, or estimate fabric consumption.</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <a href="/compare?ids=<%= product._id %>" class="btn ghost small">Compare Patterns</a>
+          <a href="/fabric-calculator?product=<%= product.slug %>" class="btn ghost small">Fabric Calculator</a>
+          <a href="/bulk-quote?product=<%= product.slug %>" class="btn ghost small">Bulk Quote</a>
+          <form method="POST" action="/pattern-updates/subscribe" style="display:inline-flex;gap:6px;align-items:center;">
+            <input type="hidden" name="product_id" value="<%= product._id %>">
+            <input type="email" name="email" placeholder="Email for updates" value="<%= typeof accountCustomer !== 'undefined' && accountCustomer ? accountCustomer.email : '' %>" required style="padding:6px 10px;border:1px solid #CBD5E1;border-radius:6px;font-size:12.5px;">
+            <button type="submit" class="btn primary small">Notify Updates</button>
+          </form>
+        </div>
+      </div>
+
+      <% if (typeof recommendedProducts !== 'undefined' && recommendedProducts.length) { %>
+        <div>
+          <h2 style="font-size:20px;font-weight:700;color:#0B192C;margin:0 0 14px;">Recommended Garment Patterns</h2>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;">
+            <% recommendedProducts.forEach(rp => { %>
+              <a href="/product/<%= rp.slug %>" style="background:#FFF;border:1px solid #E2E8F0;border-radius:10px;padding:12px;text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px;">
+                <img src="<%= rp.image %>" alt="<%= rp.name %>" style="width:100%;height:170px;object-fit:cover;border-radius:8px;background:#F8FAFC;">
+                <div style="font-size:11px;font-weight:700;color:#D97706;text-transform:uppercase;"><%= rp.department %> <%= rp.category ? ('· ' + rp.category) : '' %></div>
+                <div style="font-size:14.5px;font-weight:700;color:#0B192C;"><%= rp.name %></div>
+                <div style="font-size:13.5px;font-weight:800;color:#065F46;">
+                  <%= rp.base_price > 0 ? '₹' + Number(rp.base_price).toLocaleString('en-IN') : 'Enquire / Configure' %>
+                </div>
+              </a>
+            <% }) %>
+          </div>
+        </div>
+      <% } %>
+    </section>
+
     <!-- Sticky Buy Bar -->
     <aside id="sticky-buy-bar" class="sticky-buy-bar" aria-label="Sticky Purchase Bar">
       <div class="sticky-info">

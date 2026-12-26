@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %> — <%= siteSettings?.store_name || 'Apparel Easy Patterns' %></title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/customer-experience.css">
+  <link rel="stylesheet" href="/css/storefront-theme.css">
+  <%- include('partials/theme') %>
+</head>
+<body>
+  <%- include('partials/header') %>
+  <main style="max-width:1060px;margin:0 auto;padding:32px 20px 64px;">
+    <div style="margin-bottom:22px;">
+      <div style="font-size:12px;font-weight:700;color:#D97706;text-transform:uppercase;">Production Planning Utility</div>
+      <h1 style="margin:4px 0 6px;">Fabric Consumption Calculator</h1>
+      <p class="muted" style="margin:0;">Calculate garment marker meters, yards, shrinkage/wastage allowances, and fabric rolls using validated production rules.</p>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:22px;">
+      <section style="background:#FFF;border:1px solid #E2E8F0;border-radius:12px;padding:20px;">
+        <h2 style="margin:0 0 14px;font-size:18px;">Fabric &amp; Marker Inputs</h2>
+        <form id="fabricCalcForm" style="display:grid;gap:12px;">
+          <div>
+            <label style="display:block;font-size:13px;font-weight:700;margin-bottom:4px;">Garment Type</label>
+            <select name="garment_type" style="width:100%;padding:9px;border:1px solid #CBD5E1;border-radius:8px;">
+              <option value="shirt">Formal / Slim Fit Shirt</option>
+              <option value="tshirt">T-Shirt / Knit Top</option>
+              <option value="trousers">Trousers / Chino Pants</option>
+              <option value="kurta">Kurta / Long Top</option>
+              <option value="dress">Dress / One-Piece</option>
+              <option value="custom">Custom Pattern Marker</option>
+            </select>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div>
+              <label style="display:block;font-size:13px;font-weight:700;margin-bottom:4px;">Reference Size</label>
+              <select name="size_label" style="width:100%;padding:9px;border:1px solid #CBD5E1;border-radius:8px;">
+                <% ['XS','S','M','L','XL','2XL','3XL','4XL','5XL','6XL','7XL','8XL','10XL','12XL'].forEach(sz => { %>
+                  <option value="<%= sz %>" <%= sz === 'M' ? 'selected' : '' %>><%= sz %></option>
+                <% }) %>
+              </select>
+            </div>
+            <div>
+              <label style="display:block;font-size:13px;font-weight:700;margin-bottom:4px;">Usable Fabric Width (cm)</label>
+              <input type="number" name="fabric_width_cm" min="70" max="220" step="0.5" value="148" required style="width:100%;padding:9px;border:1px solid #CBD5E1;border-radius:8px;">
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div>
+              <label style="display:block;font-size:13px;font-weight:700;margin-bottom:4px;">Order Quantity (Pieces)</label>
+              <input type="number" name="order_quantity" min="1" max="100000" value="50" required style="width:100%;padding:9px;border:1px solid #CBD5E1;border-radius:8px;">
+            </div>
+            <div>
+              <label style="display:block;font-size:13px;font-weight:700;margin-bottom:4px;">Exact Marker Length (m, optional)</label>
+              <input type="number" name="marker_length_m" min="0.3" max="15" step="0.01" placeholder="Auto by garment & width" style="width:100%;padding:9px;border:1px solid #CBD5E1;border-radius:8px;">
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
+            <div>
+              <label style="display:block;font-size:12.5px;font-weight:700;margin-bottom:4px;">Shrinkage %</label>
+              <input type="number" name="shrinkage_pct" min="0" max="15" step="0.5" value="3" required style="width:100%;padding:8px;border:1px solid #CBD5E1;border-radius:8px;">
+            </div>
+            <div>
+              <label style="display:block;font-size:12.5px;font-weight:700;margin-bottom:4px;">Wastage %</label>
+              <input type="number" name="wastage_pct" min="0" max="25" step="0.5" value="5" required style="width:100%;padding:8px;border:1px solid #CBD5E1;border-radius:8px;">
+            </div>
+            <div>
+              <label style="display:block;font-size:12.5px;font-weight:700;margin-bottom:4px;">Roll Length (m)</label>
+              <input type="number" name="roll_length_m" min="10" max="500" value="100" required style="width:100%;padding:8px;border:1px solid #CBD5E1;border-radius:8px;">
+            </div>
+          </div>
+          <div id="calcError" style="display:none;color:#991B1B;background:#FEF2F2;padding:8px 12px;border-radius:8px;font-size:13px;"></div>
+          <button type="submit" class="btn primary">Calculate Consumption</button>
+        </form>
+      </section>
+
+      <section style="background:#0B192C;color:#FFF;border-radius:12px;padding:22px;">
+        <h2 style="margin:0 0 14px;font-size:18px;color:#FFF;">Estimated Fabric Requirement</h2>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+          <div style="background:rgba(255,255,255,0.08);padding:12px;border-radius:10px;">
+            <div style="font-size:11.5px;color:#CBD5E1;">Net Per Piece</div>
+            <div id="outPerPieceNet" style="font-size:22px;font-weight:800;color:#F59E0B;"><%= result.per_piece_net_m %> m</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.08);padding:12px;border-radius:10px;">
+            <div style="font-size:11.5px;color:#CBD5E1;">Gross Per Piece (w/ Allowances)</div>
+            <div id="outPerPieceGross" style="font-size:22px;font-weight:800;color:#FFF;"><%= result.per_piece_gross_m %> m</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.08);padding:12px;border-radius:10px;">
+            <div style="font-size:11.5px;color:#CBD5E1;">Total Fabric Required (Meters)</div>
+            <div id="outTotalGross" style="font-size:24px;font-weight:800;color:#34D399;"><%= result.total_gross_m %> m</div>
+          </div>
+          <div style="background:rgba(255,255,255,0.08);padding:12px;border-radius:10px;">
+            <div style="font-size:11.5px;color:#CBD5E1;">Total in Yards &amp; Rolls</div>
+            <div id="outYardsRolls" style="font-size:18px;font-weight:800;color:#FFF;"><%= result.total_yards %> yd / <%= result.estimated_rolls %> roll(s)</div>
+          </div>
+        </div>
+        <p id="outNote" style="margin:16px 0 0;font-size:13px;color:#CBD5E1;"><%= result.efficiency_note %></p>
+        <div style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap;">
+          <a href="/account/factory-workspace" class="btn ghost small" style="color:#FFF;border-color:rgba(255,255,255,0.3);">Open Factory Workspace &rarr;</a>
+          <a href="/bulk-quote" class="btn ghost small" style="color:#FFF;border-color:rgba(255,255,255,0.3);">Request Bulk Quote</a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    document.getElementById('fabricCalcForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('calcError');
+      errEl.style.display = 'none';
+      const fd = new FormData(e.target);
+      const body = Object.fromEntries(fd.entries());
+      const res = await fetch('/api/fabric-calculator', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        errEl.textContent = json.error || 'Invalid inputs.';
+        errEl.style.display = 'block';
+        return;
+      }
+      const r = json.result;
+      document.getElementById('outPerPieceNet').textContent = r.per_piece_net_m + ' m';
+      document.getElementById('outPerPieceGross').textContent = r.per_piece_gross_m + ' m';
+      document.getElementById('outTotalGross').textContent = r.total_gross_m + ' m';
+      document.getElementById('outYardsRolls').textContent = r.total_yards + ' yd / ' + r.estimated_rolls + ' roll(s)';
+      document.getElementById('outNote').textContent = r.efficiency_note;
+    });
+  </script>
+  <%- include('partials/footer') %>
+</body>
+</html>

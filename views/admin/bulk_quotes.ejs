@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title><%= title %></title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+  <%- include('../partials/admin_header') %>
+  <main class="container section">
+    <section class="admin-hero">
+      <div>
+        <p class="eyebrow">Volume &amp; B2B Inquiries</p>
+        <h1><%= title %></h1>
+        <p class="muted">Review customer and factory bulk quotation submissions, volume discounts, and follow-up statuses.</p>
+      </div>
+    </section>
+
+    <% if (message) { %><div class="alert <%= messageType === 'error' ? 'alert-danger' : '' %>"><%= message %></div><% } %>
+
+    <section class="card">
+      <div class="card-body">
+        <% if (!quotes.length) { %>
+          <p class="muted">No bulk quotations submitted yet.</p>
+        <% } else { %>
+          <div class="table-scroll">
+            <table class="admin-table">
+              <thead>
+                <tr><th>Ref</th><th>Company / Contact</th><th>Pattern &amp; Sets</th><th>Est. Grand Total</th><th>Status &amp; Notes</th></tr>
+              </thead>
+              <tbody>
+                <% quotes.forEach(q => { %>
+                  <tr>
+                    <td><strong><%= q.quote_ref %></strong><br><small><%= new Date(q.createdAt).toLocaleDateString('en-IN') %></small></td>
+                    <td><strong><%= q.contact_name %></strong><% if (q.company_name) { %> (<%= q.company_name %>)<% } %><br><small><%= q.email %> &middot; <%= q.phone %></small></td>
+                    <td><%= q.items?.[0]?.product_name %><br><small><%= q.total_sets %> sets &middot; <%= q.volume_discount_percent %>% vol disc.</small></td>
+                    <td><strong>₹<%= Number(q.estimated_grand_total || 0).toLocaleString('en-IN') %></strong></td>
+                    <td>
+                      <form method="post" action="/admin/bulk-quotes/<%= q._id %>/status" style="display:flex;gap:6px;flex-wrap:wrap;">
+                        <select name="status">
+                          <% ['requested','reviewed','quoted','converted','closed'].forEach(st => { %>
+                            <option value="<%= st %>" <%= q.status === st ? 'selected' : '' %>><%= st %></option>
+                          <% }) %>
+                        </select>
+                        <input type="text" name="admin_notes" value="<%= q.admin_notes || '' %>" placeholder="Admin notes..." style="min-width:160px;">
+                        <button type="submit" class="btn primary small">Save</button>
+                      </form>
+                    </td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -102,6 +102,15 @@ const OrderSchema = new Schema(
       type: String,
       default: '',
     },
+    sample_credit_id: {
+      type: Schema.Types.ObjectId,
+      ref: 'SampleCredit',
+      default: null,
+    },
+    sample_credit_amount: {
+      type: Number,
+      default: 0,
+    },
     refunded_at: {
       type: Date,
       default: null,

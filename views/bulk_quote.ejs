@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %> — <%= siteSettings?.store_name || 'Apparel Easy Patterns' %></title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/customer-experience.css">
+  <link rel="stylesheet" href="/css/storefront-theme.css">
+  <%- include('partials/theme') %>
+</head>
+<body>
+  <%- include('partials/header') %>
+  <main style="max-width:1060px;margin:0 auto;padding:32px 20px 64px;">
+    <div style="margin-bottom:22px;">
+      <div style="font-size:12px;font-weight:700;color:#D97706;text-transform:uppercase;">Factory &amp; Studio Volume Pricing</div>
+      <h1 style="margin:4px 0 6px;">Bulk Purchase Quotation</h1>
+      <p class="muted" style="margin:0;">Generate a server-calculated bulk estimate with tiered volume discounts (3% for 10+, 5% for 20+, 10% for 50+ sets) + GST and submit directly to our CAD desk.</p>
+    </div>
+
+    <% if (message) { %><div style="background:#ECFDF5;border:1px solid #A7F3D0;color:#065F46;padding:12px 14px;border-radius:8px;margin-bottom:16px;"><%= message %></div><% } %>
+    <% if (error) { %><div style="background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;padding:12px 14px;border-radius:8px;margin-bottom:16px;"><%= error %></div><% } %>
+
+    <section style="background:#FFF;border:1px solid #E2E8F0;border-radius:12px;padding:22px;margin-bottom:24px;">
+      <form method="POST" action="/bulk-quote" style="display:grid;gap:14px;">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div>
+            <label style="font-size:13px;font-weight:700;">Contact Name *</label>
+            <input type="text" name="contact_name" required value="<%= customer?.name || '' %>" style="width:100%;padding:9px;border:1px solid #CBD5E1;border-radius:8px;">
+          </div>
+          <div>
+            <label style="font-size:13px;font-weight:700;">Company / Unit Name</label>
+            <input type="text" name="company_name" placeholder="Optional garment unit" style="width:100%;padding:9px;border:1px solid #CBD5E1;border-radius:8px;">
+          </div>
+          <div>
+            <label style="font-size:13px;font-weight:700;">Email *</label>
+            <input type="email" name="email" required value="<%= customer?.email || '' %>" style="width:100%;padding:9px;border:1px solid #CBD5E1;border-radius:8px;">
+          </div>
+          <div>
+            <label style="font-size:13px;font-weight:700;">Phone *</label>
+            <input type="text" name="phone" required value="<%= customer?.phone || '' %>" style="width:100%;padding:9px;border:1px solid #CBD5E1;border-radius:8px;">
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:12px;">
+          <div>
+            <label style="font-size:13px;font-weight:700;">Select Garment Pattern *</label>
+            <select name="product_id" required style="width:100%;padding:9px;border:1px solid #CBD5E1;border-radius:8px;background:#FFF;">
+              <% products.forEach(p => { %>
+                <option value="<%= p._id %>" <%= preselectedSlug && p.slug === preselectedSlug ? 'selected' : '' %>><%= p.name %> (from ₹<%= Number(p.base_price || 399).toLocaleString('en-IN') %>)</option>
+              <% }) %>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:13px;font-weight:700;">Number of Sets *</label>
+            <input type="number" name="sets" min="1" max="10000" value="25" required style="width:100%;padding:9px;border:1px solid #CBD5E1;border-radius:8px;">
+          </div>
+          <div>
+            <label style="font-size:13px;font-weight:700;">GSTIN (optional)</label>
+            <input type="text" name="gstin" maxlength="20" placeholder="29XXXXX..." style="width:100%;padding:9px;border:1px solid #CBD5E1;border-radius:8px;">
+          </div>
+        </div>
+        <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;">
+          <label><input type="checkbox" name="include_soft_copy" checked> Include Soft Copy CAD Bundle</label>
+          <label><input type="checkbox" name="include_hard_copy"> Include 180 GSM Physical Hard Copy</label>
+          <label><input type="checkbox" name="include_tech_pack"> Include Construction Tech Pack</label>
+        </div>
+        <div>
+          <label style="font-size:13px;font-weight:700;">Sizing / Delivery Notes</label>
+          <textarea name="notes" rows="2" maxlength="2000" placeholder="Mention specific sizes (XS–12XL), paper plotters, or dispatch timelines..." style="width:100%;padding:9px;border:1px solid #CBD5E1;border-radius:8px;"></textarea>
+        </div>
+        <button type="submit" class="btn primary" style="justify-self:start;">Submit Bulk Quote Request</button>
+      </form>
+    </section>
+
+    <% if (myQuotes && myQuotes.length) { %>
+      <section style="background:#FFF;border:1px solid #E2E8F0;border-radius:12px;padding:20px;">
+        <h2 style="margin:0 0 12px;font-size:18px;">Your Submitted Bulk Quotations</h2>
+        <table style="width:100%;border-collapse:collapse;font-size:13px;">
+          <thead>
+            <tr style="background:#F8FAFC;"><th style="padding:8px;text-align:left;">Ref</th><th style="padding:8px;text-align:left;">Pattern &amp; Sets</th><th style="padding:8px;text-align:left;">Volume Disc.</th><th style="padding:8px;text-align:left;">Est. Total (incl. GST)</th><th style="padding:8px;text-align:left;">Status</th></tr>
+          </thead>
+          <tbody>
+            <% myQuotes.forEach(q => { %>
+              <tr style="border-top:1px solid #E2E8F0;">
+                <td style="padding:8px;"><strong><%= q.quote_ref %></strong></td>
+                <td style="padding:8px;"><%= q.items?.[0]?.product_name %> (<%= q.total_sets %> sets)</td>
+                <td style="padding:8px;"><%= q.volume_discount_percent %>% (-₹<%= Number(q.volume_discount_amount || 0).toLocaleString('en-IN') %>)</td>
+                <td style="padding:8px;"><strong>₹<%= Number(q.estimated_grand_total || 0).toLocaleString('en-IN') %></strong></td>
+                <td style="padding:8px;"><%= q.status.toUpperCase() %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </section>
+    <% } %>
+  </main>
+  <%- include('partials/footer') %>
+</body>
+</html>

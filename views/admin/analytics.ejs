@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title><%= title %></title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+  <%- include('../partials/admin_header') %>
+  <main class="container section">
+    <section class="admin-hero">
+      <div>
+        <p class="eyebrow">Store Performance &amp; Cohorts</p>
+        <h1><%= title %></h1>
+        <p class="muted">Aggregated revenue, verified buyers, active subscriptions, sample credits, milestones, and B2B pipeline volume.</p>
+      </div>
+    </section>
+
+    <section class="kpi-grid" style="margin-bottom:24px;">
+      <div class="kpi-card"><strong>Paid Orders</strong><span><%= stats.paidOrdersCount %> (<%= stats.distinctBuyers %> buyers)</span></div>
+      <div class="kpi-card"><strong>Net Product Revenue</strong><span>₹<%= Number(stats.netProductRevenue || 0).toLocaleString('en-IN') %></span></div>
+      <div class="kpi-card"><strong>Gross Revenue (incl. GST)</strong><span>₹<%= Number(stats.grossRevenue || 0).toLocaleString('en-IN') %></span></div>
+      <div class="kpi-card"><strong>Active Memberships</strong><span><%= stats.activeSubsCount %></span></div>
+      <div class="kpi-card"><strong>Bulk Quotes / Requests</strong><span><%= stats.bulkQuotesCount %> / <%= stats.patternRequestsCount %></span></div>
+      <div class="kpi-card"><strong>Factory Projects</strong><span><%= stats.factoryProjectsCount %></span></div>
+      <div class="kpi-card"><strong>Sample Credits / Milestones</strong><span><%= stats.sampleCreditsIssued %> / <%= stats.milestoneClaimsCount %></span></div>
+      <div class="kpi-card"><strong>Update Subscribers</strong><span><%= stats.updateSubsCount %></span></div>
+    </section>
+
+    <section class="card">
+      <div class="card-body">
+        <h2 style="margin-top:0;">Top Purchased Patterns</h2>
+        <% if (!stats.topProducts.length) { %>
+          <p class="muted">No verified paid product orders recorded yet.</p>
+        <% } else { %>
+          <table class="admin-table">
+            <thead><tr><th>Product</th><th>Order Lines</th><th>Line Revenue</th></tr></thead>
+            <tbody>
+              <% stats.topProducts.forEach(tp => { %>
+                <tr><td><strong><%= tp.name %></strong></td><td><%= tp.orders %></td><td>₹<%= Number(tp.revenue || 0).toLocaleString('en-IN') %></td></tr>
+              <% }) %>
+            </tbody>
+          </table>
+        <% } %>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

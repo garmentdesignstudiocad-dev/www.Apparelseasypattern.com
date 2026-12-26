@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %> — <%= siteSettings?.store_name || 'Apparel Easy Patterns' %></title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/customer-experience.css">
+  <link rel="stylesheet" href="/css/storefront-theme.css">
+  <%- include('partials/theme') %>
+</head>
+<body>
+  <%- include('partials/header') %>
+  <main style="max-width:1180px;margin:0 auto;padding:32px 20px 64px;">
+    <div style="margin-bottom:20px;">
+      <div style="font-size:12px;font-weight:700;color:#D97706;text-transform:uppercase;">Catalog Comparison</div>
+      <h1 style="margin:4px 0 6px;">Compare Garment Patterns</h1>
+      <p class="muted" style="margin:0;">Side-by-side comparison of published garment patterns, dual size availability, pricing tiers, and bundle options.</p>
+    </div>
+
+    <form method="GET" action="/compare" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:14px;margin-bottom:20px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+      <strong style="font-size:13px;">Select up to 4 patterns:</strong>
+      <% allPublished.slice(0, 12).forEach(p => { %>
+        <label style="font-size:12.5px;background:#FFF;padding:5px 10px;border:1px solid #CBD5E1;border-radius:20px;cursor:pointer;">
+          <input type="checkbox" class="cmp-check" value="<%= p._id %>" <%= selectedIds.includes(String(p._id)) ? 'checked' : '' %>> <%= p.name %>
+        </label>
+      <% }) %>
+      <button type="button" id="applyCompareBtn" class="btn primary small">Update Comparison</button>
+    </form>
+
+    <% if (!compared.length) { %>
+      <p>No published patterns available to compare yet.</p>
+    <% } else { %>
+      <div style="overflow-x:auto;background:#FFF;border:1px solid #E2E8F0;border-radius:12px;">
+        <table style="width:100%;border-collapse:collapse;font-size:13.5px;">
+          <thead>
+            <tr style="background:#F8FAFC;">
+              <th style="padding:14px;text-align:left;width:200px;">Specification</th>
+              <% compared.forEach(p => { %>
+                <th style="padding:14px;text-align:left;min-width:220px;border-left:1px solid #E2E8F0;">
+                  <img src="<%= p.image %>" alt="<%= p.name %>" style="width:100%;height:140px;object-fit:cover;border-radius:8px;margin-bottom:8px;">
+                  <div style="font-size:15px;color:#0B192C;"><%= p.name %></div>
+                </th>
+              <% }) %>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="border-top:1px solid #E2E8F0;"><td style="padding:10px 14px;font-weight:700;">Department / Category</td><% compared.forEach(p => { %><td style="padding:10px 14px;border-left:1px solid #E2E8F0;"><%= [p.department, p.category].filter(Boolean).join(' · ') || 'Apparel' %></td><% }) %></tr>
+            <tr style="border-top:1px solid #E2E8F0;"><td style="padding:10px 14px;font-weight:700;">Soft Copy Base Price</td><% compared.forEach(p => { %><td style="padding:10px 14px;border-left:1px solid #E2E8F0;font-weight:800;color:#065F46;">₹<%= Number(p.base_price || 0).toLocaleString('en-IN') %></td><% }) %></tr>
+            <tr style="border-top:1px solid #E2E8F0;"><td style="padding:10px 14px;font-weight:700;">Physical Hard Copy</td><% compared.forEach(p => { %><td style="padding:10px 14px;border-left:1px solid #E2E8F0;"><%= p.physical_price > 0 ? '₹' + Number(p.physical_price).toLocaleString('en-IN') : 'N/A' %></td><% }) %></tr>
+            <tr style="border-top:1px solid #E2E8F0;"><td style="padding:10px 14px;font-weight:700;">Tech Pack Price</td><% compared.forEach(p => { %><td style="padding:10px 14px;border-left:1px solid #E2E8F0;"><%= p.tech_pack_price > 0 ? '₹' + Number(p.tech_pack_price).toLocaleString('en-IN') : 'N/A' %></td><% }) %></tr>
+            <tr style="border-top:1px solid #E2E8F0;"><td style="padding:10px 14px;font-weight:700;">Trial Sample Price</td><% compared.forEach(p => { %><td style="padding:10px 14px;border-left:1px solid #E2E8F0;"><%= p.trial_price > 0 ? '₹' + Number(p.trial_price).toLocaleString('en-IN') : 'N/A' %></td><% }) %></tr>
+            <tr style="border-top:1px solid #E2E8F0;"><td style="padding:10px 14px;font-weight:700;">Configured Sizes</td><% compared.forEach(p => { %><td style="padding:10px 14px;border-left:1px solid #E2E8F0;"><%= p.dualSizesList.join(', ') || 'None configured' %></td><% }) %></tr>
+            <tr style="border-top:1px solid #E2E8F0;"><td style="padding:10px 14px;font-weight:700;">Action</td><% compared.forEach(p => { %><td style="padding:10px 14px;border-left:1px solid #E2E8F0;"><a href="/product/<%= p.slug %>" class="btn primary small">Configure &amp; Buy</a></td><% }) %></tr>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </main>
+  <script>
+    document.getElementById('applyCompareBtn')?.addEventListener('click', () => {
+      const checked = [...document.querySelectorAll('.cmp-check:checked')].map(el => el.value).slice(0, 4);
+      window.location.href = '/compare?ids=' + encodeURIComponent(checked.join(','));
+    });
+  </script>
+  <%- include('partials/footer') %>
+</body>
+</html>

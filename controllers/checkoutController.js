@@ -101,10 +101,14 @@ async function getCheckoutPage(
     ? await require('../services/subscriptionService').getActiveSubscription(req.session.customerId)
     : null;
   const profitService = require('../services/profitProtectionService');
-  const [profitSettings, highValueEligibleProducts] = await Promise.all([
+  const [profitSettings, highValueEligibleProducts, availableSampleCredits] = await Promise.all([
     profitService.getSettings(),
-    profitService.getHighValueEligibleProducts()
+    profitService.getHighValueEligibleProducts(),
+    req.session?.customerId
+      ? require('../services/phase6Service').getAvailableSampleCredits(req.session.customerId)
+      : Promise.resolve([])
   ]);
+  const availableSampleCreditAmount = availableSampleCredits[0] ? Number(availableSampleCredits[0].credit_amount || 0) : 0;
   const cartProds = cart.length
     ? await Product.find({ _id: { $in: cart.map(i => i.product_id).filter(Boolean) } }).lean()
     : [];
@@ -133,6 +137,7 @@ async function getCheckoutPage(
       profitSettings,
       bundleEstimate,
       highValueEligibleProducts,
+      availableSampleCreditAmount,
     }
   );
 }
@@ -1011,7 +1016,15 @@ async function postCheckout(
       chosenBonusSize = String(req.body.high_value_free_product_size || chosenBonusProduct.available_sizes?.[0] || '').trim().slice(0, 40);
     }
 
-    const discountedSubtotal = resolved.discountedSubtotal;
+    const sampleCreditResult = accountCustomer
+      ? await require('../services/phase6Service').resolveSampleCreditForCheckout({
+          customerId: accountCustomer._id,
+          useCredit: Boolean(req.body.use_sample_credit),
+          nonTrialSubtotal: subtotal + physical_total
+        })
+      : { credit: null, discountAmount: 0 };
+
+    const discountedSubtotal = Math.max(0, Number((resolved.discountedSubtotal - sampleCreditResult.discountAmount).toFixed(2)));
     const taxableAmount = discountedSubtotal;
 
 
@@ -1070,6 +1083,7 @@ async function postCheckout(
         customer: { name: customerPayload.name, email, phone: customerPhone },
         items,
         reward_points: rewardRedemption.points,
+        use_sample_credit: Boolean(sampleCreditResult.credit),
         high_value_free_product_id: chosenBonusProduct ? String(chosenBonusProduct._id) : '',
         high_value_free_product_size: chosenBonusSize,
         shipping: deliveryRequired ? { address, city, state, pincode } : {},
@@ -1084,6 +1098,7 @@ async function postCheckout(
           subscription_discount_amount: resolved.subDiscountAmount,
           reward_points_redeemed: resolved.rewardDiscountAmount > 0 ? rewardRedemption.points : 0,
           reward_discount_amount: resolved.rewardDiscountAmount,
+          sample_credit_amount: sampleCreditResult.discountAmount,
           margin_protection_applied: resolved.marginProtectionApplied,
           total_discount_capped: resolved.totalDiscountCapped,
           stacking_blocked_notice: resolved.stackingBlockedNotice,
@@ -1153,6 +1168,8 @@ async function postCheckout(
         high_value_free_product_id: chosenBonusProduct ? chosenBonusProduct._id : null,
         high_value_free_product_name: chosenBonusProduct?.name || '',
         high_value_free_product_size: chosenBonusSize,
+        sample_credit_id: sampleCreditResult.credit ? sampleCreditResult.credit._id : null,
+        sample_credit_amount: Number(sampleCreditResult.discountAmount || 0),
 
         addon_total:
           Number(
@@ -1459,7 +1476,7 @@ async function proceedWithPayment(req, res, next) {
     }
     return sendJson(payload);
   };
-  req.body = { customer: draft.customer, items: draft.items, shipping: draft.shipping, reward_points: draft.reward_points || 0, ...(draft.high_value_free_product_id ? { high_value_free_product_id: draft.high_value_free_product_id, high_value_free_product_size: draft.high_value_free_product_size } : {}) };
+  req.body = { customer: draft.customer, items: draft.items, shipping: draft.shipping, reward_points: draft.reward_points || 0, use_sample_credit: Boolean(draft.use_sample_credit), ...(draft.high_value_free_product_id ? { high_value_free_product_id: draft.high_value_free_product_id, high_value_free_product_size: draft.high_value_free_product_size } : {}) };
   req.createRazorpayOrder = true;
   return postCheckout(req, res, next);
 }

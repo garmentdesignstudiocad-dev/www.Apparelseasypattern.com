@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title><%= title %></title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+  <%- include('../partials/admin_header') %>
+  <main class="container section">
+    <section class="admin-hero">
+      <div>
+        <p class="eyebrow">Custom Requests &amp; Pattern Alerts</p>
+        <h1><%= title %></h1>
+        <p class="muted">Manage custom pattern requests from customers and trigger revision alert notifications to opted-in buyers.</p>
+      </div>
+    </section>
+
+    <% if (message) { %><div class="alert <%= messageType === 'error' ? 'alert-danger' : '' %>"><%= message %></div><% } %>
+
+    <section class="card" style="margin-bottom:24px;">
+      <div class="card-body">
+        <h2 style="margin-top:0;">Broadcast Pattern Update Notification</h2>
+        <form method="post" action="/admin/pattern-updates/notify" class="admin-settings-grid">
+          <label>Published Product
+            <select name="product_id" required>
+              <% products.forEach(p => { %><option value="<%= p._id %>"><%= p.name %></option><% }) %>
+            </select>
+          </label>
+          <label>Update Note
+            <input type="text" name="update_note" placeholder="e.g., Added 6XL/7XL graded DXF and updated measurement chart" required>
+          </label>
+          <div class="full"><button type="submit" class="btn primary">Notify Subscribed Customers (<%= subscriptions.length %> total active subscribers)</button></div>
+        </form>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-body">
+        <h2 style="margin-top:0;">Custom Pattern Requests (<%= requests.length %>)</h2>
+        <% if (!requests.length) { %>
+          <p class="muted">No custom pattern requests received yet.</p>
+        <% } else { %>
+          <div class="table-scroll">
+            <table class="admin-table">
+              <thead>
+                <tr><th>Ref</th><th>Requester</th><th>Category &amp; Sizes</th><th>Specs</th><th>Status &amp; Studio Notes</th></tr>
+              </thead>
+              <tbody>
+                <% requests.forEach(r => { %>
+                  <tr>
+                    <td><strong><%= r.request_ref %></strong></td>
+                    <td><%= r.requester_name %><br><small><%= r.email %> &middot; <%= r.phone %></small></td>
+                    <td><strong><%= r.garment_category %></strong><br><small><%= r.target_sizes %> &middot; <%= r.fit_style || 'Standard' %></small></td>
+                    <td><small><%= r.reference_notes %></small></td>
+                    <td>
+                      <form method="post" action="/admin/pattern-requests/<%= r._id %>/status" style="display:flex;gap:6px;flex-wrap:wrap;">
+                        <select name="status">
+                          <% ['submitted','reviewing','in_progress','completed','declined'].forEach(st => { %>
+                            <option value="<%= st %>" <%= r.status === st ? 'selected' : '' %>><%= st %></option>
+                          <% }) %>
+                        </select>
+                        <input type="text" name="admin_notes" value="<%= r.admin_notes || '' %>" placeholder="Studio note..." style="min-width:150px;">
+                        <button type="submit" class="btn primary small">Update</button>
+                      </form>
+                    </td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

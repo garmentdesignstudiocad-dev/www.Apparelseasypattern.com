@@ -282,6 +282,11 @@ async function productDetails(req, res, next) {
   }
   const DeliverySettings = require('../models/mongo/DeliverySettings');
   const deliverySettings = await DeliverySettings.findOne({ key: 'default' }).lean() || {};
+  const recommendedProducts = await require('../services/phase6Service').getRecommendations({
+    customerId: req.session?.customerId || null,
+    currentProduct: product,
+    limit: 4
+  }).catch(() => []);
   res.render('product', {
     title:seoTitle,
     seoTitle,
@@ -297,6 +302,7 @@ async function productDetails(req, res, next) {
     freeDeliveryThreshold: Number(deliverySettings.free_delivery_threshold ?? 15000),
     files,
     addons,
+    recommendedProducts,
     optionAvailability:require('../services/patternOptions').availability(product),
     csrf: req.session?.leadToken || '',
   });

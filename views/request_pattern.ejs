@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %> — <%= siteSettings?.store_name || 'Apparel Easy Patterns' %></title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/customer-experience.css">
+  <link rel="stylesheet" href="/css/storefront-theme.css">
+  <%- include('partials/theme') %>
+</head>
+<body>
+  <%- include('partials/header') %>
+  <main style="max-width:960px;margin:0 auto;padding:32px 20px 64px;">
+    <div style="margin-bottom:20px;">
+      <div style="font-size:12px;font-weight:700;color:#D97706;text-transform:uppercase;">Bespoke CAD Development</div>
+      <h1 style="margin:4px 0 6px;">Request a New Garment Pattern</h1>
+      <p class="muted" style="margin:0;">Need a garment style not yet in the catalogue? Submit your garment specification for our pattern engineering team.</p>
+    </div>
+
+    <% if (message) { %><div style="background:#ECFDF5;border:1px solid #A7F3D0;color:#065F46;padding:12px 14px;border-radius:8px;margin-bottom:16px;"><%= message %></div><% } %>
+    <% if (error) { %><div style="background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;padding:12px 14px;border-radius:8px;margin-bottom:16px;"><%= error %></div><% } %>
+
+    <section style="background:#FFF;border:1px solid #E2E8F0;border-radius:12px;padding:22px;margin-bottom:22px;">
+      <form method="POST" action="/request-pattern" style="display:grid;gap:12px;">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
+          <div>
+            <label style="font-size:13px;font-weight:700;">Your Name *</label>
+            <input type="text" name="requester_name" required value="<%= customer?.name || '' %>" style="width:100%;padding:8px;border:1px solid #CBD5E1;border-radius:8px;">
+          </div>
+          <div>
+            <label style="font-size:13px;font-weight:700;">Email *</label>
+            <input type="email" name="email" required value="<%= customer?.email || '' %>" style="width:100%;padding:8px;border:1px solid #CBD5E1;border-radius:8px;">
+          </div>
+          <div>
+            <label style="font-size:13px;font-weight:700;">Phone *</label>
+            <input type="text" name="phone" required value="<%= customer?.phone || '' %>" style="width:100%;padding:8px;border:1px solid #CBD5E1;border-radius:8px;">
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div>
+            <label style="font-size:13px;font-weight:700;">Garment Category *</label>
+            <input type="text" name="garment_category" required placeholder="e.g., Men's Cargo Pant / Women's Wrap Dress" style="width:100%;padding:8px;border:1px solid #CBD5E1;border-radius:8px;">
+          </div>
+          <div>
+            <label style="font-size:13px;font-weight:700;">Target Size Range *</label>
+            <input type="text" name="target_sizes" required placeholder="e.g., XS–5XL or 28–38" style="width:100%;padding:8px;border:1px solid #CBD5E1;border-radius:8px;">
+          </div>
+          <div>
+            <label style="font-size:13px;font-weight:700;">Fit / Block Style</label>
+            <input type="text" name="fit_style" placeholder="Slim / Regular / Oversized" style="width:100%;padding:8px;border:1px solid #CBD5E1;border-radius:8px;">
+          </div>
+          <div>
+            <label style="font-size:13px;font-weight:700;">Target Fabric Type</label>
+            <input type="text" name="fabric_type" placeholder="Denim, Cotton Jersey, Linen..." style="width:100%;padding:8px;border:1px solid #CBD5E1;border-radius:8px;">
+          </div>
+        </div>
+        <div>
+          <label style="font-size:13px;font-weight:700;">Technical Notes &amp; Seam / Grading Requirements *</label>
+          <textarea name="reference_notes" rows="4" required maxlength="3000" placeholder="Describe styling details, pocket types, collar stand, shrinkage allowance, or required CAD formats..." style="width:100%;padding:9px;border:1px solid #CBD5E1;border-radius:8px;"></textarea>
+        </div>
+        <button type="submit" class="btn primary" style="justify-self:start;">Submit Pattern Request</button>
+      </form>
+    </section>
+
+    <% if (myRequests && myRequests.length) { %>
+      <section style="background:#FFF;border:1px solid #E2E8F0;border-radius:12px;padding:18px;">
+        <h2 style="margin:0 0 12px;font-size:17px;">Your Pattern Requests</h2>
+        <% myRequests.forEach(r => { %>
+          <div style="border-top:1px solid #E2E8F0;padding:10px 0;font-size:13px;">
+            <strong><%= r.request_ref %></strong> &mdash; <%= r.garment_category %> (<%= r.target_sizes %>) &middot; Status: <strong><%= r.status.toUpperCase() %></strong>
+            <% if (r.admin_notes) { %><div style="color:#475569;margin-top:4px;">Studio Note: <%= r.admin_notes %></div><% } %>
+          </div>
+        <% }) %>
+      </section>
+    <% } %>
+  </main>
+  <%- include('partials/footer') %>
+</body>
+</html>

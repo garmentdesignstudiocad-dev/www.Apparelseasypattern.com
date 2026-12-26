@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %> — <%= siteSettings?.store_name || 'Apparel Easy Patterns' %></title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/customer-experience.css">
+  <link rel="stylesheet" href="/css/storefront-theme.css">
+  <%- include('partials/theme') %>
+</head>
+<body>
+  <%- include('partials/header') %>
+  <main style="max-width:1180px;margin:0 auto;padding:32px 20px 64px;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:20px;">
+      <div>
+        <div style="font-size:12px;font-weight:700;color:#D97706;text-transform:uppercase;">Customer Studio Vault</div>
+        <h1 style="margin:4px 0 6px;">My Pattern Library</h1>
+        <p class="muted" style="margin:0;">All verified pattern purchases, sizes, formats, download links, and 30-day online access records.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a href="/account" class="btn ghost small">&larr; Account</a>
+        <a href="/account/factory-workspace" class="btn ghost small">Factory Workspace</a>
+        <a href="/account/analytics" class="btn primary small">Analytics</a>
+      </div>
+    </div>
+
+    <form method="GET" action="/account/library" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;background:#F8FAFC;padding:14px;border-radius:10px;border:1px solid #E2E8F0;">
+      <input type="text" name="q" value="<%= q %>" placeholder="Filter by garment or category..." style="flex:1;min-width:220px;padding:9px 12px;border:1px solid #CBD5E1;border-radius:8px;">
+      <select name="status" style="padding:9px 12px;border:1px solid #CBD5E1;border-radius:8px;background:#FFF;">
+        <option value="all" <%= statusFilter === 'all' ? 'selected' : '' %>>All Purchases</option>
+        <option value="active" <%= statusFilter === 'active' ? 'selected' : '' %>>Active Access Only</option>
+        <option value="expired" <%= statusFilter === 'expired' ? 'selected' : '' %>>Expired (Renewable)</option>
+      </select>
+      <button type="submit" class="btn primary small">Filter Library</button>
+    </form>
+
+    <% if (!items.length) { %>
+      <div style="background:#FFF;border:1px solid #E2E8F0;border-radius:12px;padding:36px;text-align:center;">
+        <p style="margin:0 0 12px;color:#475569;">No matching verified pattern purchases found in your library yet.</p>
+        <a href="/products" class="btn primary small">Browse Patterns &rarr;</a>
+      </div>
+    <% } else { %>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:18px;">
+        <% items.forEach(item => { %>
+          <article style="background:#FFF;border:1px solid #E2E8F0;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;gap:12px;align-items:center;">
+              <img src="<%= item.image %>" alt="<%= item.product_name %>" style="width:68px;height:68px;object-fit:cover;border-radius:8px;background:#F8FAFC;flex-shrink:0;">
+              <div>
+                <div style="font-size:11px;font-weight:700;color:#D97706;"><%= item.order_ref %> &middot; <%= new Date(item.purchased_at).toLocaleDateString('en-IN') %></div>
+                <h3 style="margin:2px 0;font-size:15.5px;color:#0B192C;"><%= item.product_name %></h3>
+                <div style="font-size:12px;color:#475569;"><%= item.category %></div>
+              </div>
+            </div>
+            <div style="font-size:12.5px;color:#334155;border-top:1px solid #F1F5F9;padding-top:10px;">
+              <div><strong>Sizes:</strong> <%= item.sizes.length ? item.sizes.join(', ') : 'Standard / As Ordered' %></div>
+              <div><strong>Formats:</strong> <%= item.formats.length ? item.formats.join(', ') : 'Bundle / Document' %></div>
+              <div style="margin-top:4px;">
+                <span style="display:inline-block;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:700;background:<%= item.download_active ? '#ECFDF5' : '#FEF2F2' %>;color:<%= item.download_active ? '#065F46' : '#991B1B' %>;">
+                  Download Link: <%= item.download_active ? 'Active' : 'Expired' %>
+                </span>
+                <span style="display:inline-block;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:700;background:<%= item.online_active ? '#EFF6FF' : '#F1F5F9' %>;color:<%= item.online_active ? '#1E40AF' : '#475569' %>;">
+                  Online Access: <%= item.online_active ? 'Active (30d)' : 'Renewal Available' %>
+                </span>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:8px;">
+              <% if (item.download_active && item.download_token) { %>
+                <a href="/downloads/<%= item.download_token %>" class="btn primary small">Download Files</a>
+              <% } %>
+              <a href="/account/orders/<%= item.order_id %>/online-access" class="btn ghost small">Online Access / Renew</a>
+              <% if (item.product_slug) { %>
+                <a href="/product/<%= item.product_slug %>" class="btn ghost small">View Pattern</a>
+              <% } %>
+            </div>
+          </article>
+        <% }) %>
+      </div>
+    <% } %>
+  </main>
+  <%- include('partials/footer') %>
+</body>
+</html>

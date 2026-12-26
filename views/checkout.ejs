@@ -598,9 +598,24 @@
             </div>
           <% } %>
 
+          <% const _sampleCreditAvail = Number(typeof availableSampleCreditAmount !== 'undefined' ? availableSampleCreditAmount : 0); %>
+          <% if (_sampleCreditAvail > 0) { %>
+            <div style="background:#EEF2FF;border:1px solid #C7D2FE;border-radius:8px;padding:12px;margin-bottom:12px;">
+              <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:#1E3A8A;cursor:pointer;">
+                <input type="checkbox" id="use-sample-credit-checkbox" value="1">
+                <span>Apply Trial Sample-to-Purchase Credit (Save up to ₹<%= _sampleCreditAvail.toLocaleString('en-IN') %> on full patterns &ge; ₹1,000)</span>
+              </label>
+            </div>
+          <% } %>
+
           <div class="summary-row">
             <span>Product subtotal</span>
             <strong id="product-total">₹0.00</strong>
+          </div>
+
+          <div id="sample-credit-row" class="summary-row hidden" style="color:#1E3A8A;">
+            <span>Trial Sample Credit</span>
+            <strong id="sample-credit-amount">-₹0.00</strong>
           </div>
 
           <div id="reward-discount-row" class="summary-row hidden" style="color:#059669;">
@@ -698,6 +713,7 @@
       const activeSubscription = <%- JSON.stringify(typeof activeSubscription !== 'undefined' && activeSubscription ? { plan_name: activeSubscription.plan_name, discount_tiers: activeSubscription.discount_tiers || [] } : null) %>;
       const initialBundleEstimate = <%- JSON.stringify(typeof bundleEstimate !== 'undefined' && bundleEstimate ? bundleEstimate : { amount: 0, type: '' }) %>;
       const checkoutProfitSettings = <%- JSON.stringify(typeof profitSettings !== 'undefined' && profitSettings ? { blockSpecial400WithSub: profitSettings.block_special_400_with_subscription !== false, bonusThreshold: Number(profitSettings.high_value_free_product_threshold ?? 20000) } : { blockSpecial400WithSub: true, bonusThreshold: 20000 }) %>;
+      const availableSampleCreditAmount = Number(<%- JSON.stringify(typeof availableSampleCreditAmount !== 'undefined' ? availableSampleCreditAmount : 0) %>);
 
       function isDeliveryRequired() {
         return cart.some(function (item) {
@@ -800,7 +816,18 @@
           if (sLabel) sLabel.textContent = (activeSubscription?.plan_name || "Membership") + " Discount (" + subPercent + "%)";
           sAmt.textContent = "-" + formatCurrency(subDiscount);
         }
-        const netSubtotal = Math.max(0, productTotal - bundleDiscount - rewardDiscount - subDiscount);
+        const nonTrialTotal = Math.max(0, productTotal - cart.reduce((s, it) => s + Number(it.trial_quantity || 0) * Number(it.trial_price || 0), 0));
+        const scCheckbox = document.getElementById("use-sample-credit-checkbox");
+        const sampleCreditApplied = (scCheckbox && scCheckbox.checked && nonTrialTotal >= 1000 && availableSampleCreditAmount > 0)
+          ? Math.min(availableSampleCreditAmount, Math.floor(nonTrialTotal * 0.5))
+          : 0;
+        const scRow = document.getElementById("sample-credit-row");
+        const scAmt = document.getElementById("sample-credit-amount");
+        if (scRow && scAmt) {
+          scRow.classList.toggle("hidden", sampleCreditApplied <= 0);
+          scAmt.textContent = "-" + formatCurrency(sampleCreditApplied);
+        }
+        const netSubtotal = Math.max(0, productTotal - bundleDiscount - rewardDiscount - subDiscount - sampleCreditApplied);
         const bonusBoxEl = document.getElementById("high-value-bonus-box");
         if (bonusBoxEl) bonusBoxEl.classList.toggle("hidden", netSubtotal < Number(checkoutProfitSettings.bonusThreshold || 20000));
         const rRow = document.getElementById("reward-discount-row");
@@ -817,6 +844,7 @@
       }
 
       document.getElementById("reward-points-select")?.addEventListener("change", updateCheckoutTotals);
+      document.getElementById("use-sample-credit-checkbox")?.addEventListener("change", updateCheckoutTotals);
 
       const freeDeliveryApplied = deliveryRequired && freeDeliveryEnabled && productTotal > freeDeliveryThreshold;
       const courierLabelEl = document.getElementById("courier-charge-label");
@@ -917,6 +945,7 @@
 
           try {
             const rewardPointsSelected = Number(document.getElementById("reward-points-select")?.value || 0);
+            const useSampleCredit = Boolean(document.getElementById("use-sample-credit-checkbox")?.checked);
             const hvSel = document.getElementById("high-value-free-product-select");
             const hvProdId = hvSel && hvSel.value ? hvSel.value : "";
             const hvProdSize = hvSel && hvSel.value ? (hvSel.options[hvSel.selectedIndex]?.dataset?.size || "") : "";
@@ -928,6 +957,7 @@
                 items: items,
                 shipping: shipping,
                 ...(rewardPointsSelected > 0 ? { reward_points: rewardPointsSelected } : {}),
+                ...(useSampleCredit ? { use_sample_credit: true } : {}),
                 ...(hvProdId ? { high_value_free_product_id: hvProdId, high_value_free_product_size: hvProdSize } : {})
               })
             });

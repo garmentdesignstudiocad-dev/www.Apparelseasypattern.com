@@ -1619,6 +1619,7 @@ router.post('/orders/:id/status', adminAuth, async (req, res) => {
       await order.save();
       if (status === 'cancelled') {
         await require('../services/rewardPointsService').reverseForOrder(order, 'Order cancelled');
+        await require('../services/phase6Service').reverseSampleCreditForOrder(order).catch(() => {});
       }
       await require('../services/notificationService').safeFlush('product_order',order._id);
     }
@@ -1641,6 +1642,7 @@ router.post('/orders/:id/refund', adminAuth, async (req, res) => {
       order.shipping_status = 'Cancelled';
       await order.save();
       await require('../services/rewardPointsService').reverseForOrder(order, 'Order refunded');
+      await require('../services/phase6Service').reverseSampleCreditForOrder(order).catch(() => {});
     }
     return res.redirect(`/admin/orders/${order._id}`);
   } catch (err) {

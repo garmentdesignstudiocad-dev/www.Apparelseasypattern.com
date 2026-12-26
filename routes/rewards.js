@@ -13,7 +13,10 @@ router.get('/account/rewards', async (req, res, next) => {
     const customer = await Customer.findById(req.session.customerId).lean();
     if (!customer) return res.redirect(303, '/login');
 
-    const summary = await rewardService.getWalletSummary(customer._id);
+    const [summary, milestoneData] = await Promise.all([
+      rewardService.getWalletSummary(customer._id),
+      require('../services/phase6Service').getCustomerMilestoneProgress(customer._id)
+    ]);
     res.render('customer_rewards', {
       title: 'Rewards Wallet',
       customer,
@@ -22,6 +25,7 @@ router.get('/account/rewards', async (req, res, next) => {
       settings: summary.settings,
       expiringSoon: summary.expiringSoon,
       daysRemaining: summary.daysRemaining,
+      milestoneData,
       formatCurrency
     });
   } catch (err) {

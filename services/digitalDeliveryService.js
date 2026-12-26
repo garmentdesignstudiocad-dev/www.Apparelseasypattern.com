@@ -32,7 +32,7 @@ async function uploadSizeFile(productId,format,size,originalName,bytes,mime='') 
   const directory=await privateRoot(),name=crypto.randomBytes(24).toString('hex')+ext;
   await fs.writeFile(path.join(directory,name),bytes,{flag:'wx',mode:0o600});
   try {
-    const result=await Product.updateOne({_id:productId,$or:[{available_sizes:savedSize},{'size_configs.alpha':savedSize}]},[{$set:{digital_file_map:{$concatArrays:[{$filter:{input:{$ifNull:['$digital_file_map',[]]},as:'entry',cond:{$not:[{$and:[{$eq:['$$entry.format',{$literal:format}]},{$in:['$$entry.size',{$literal:replacedSizes}]}]}]}}},{$literal:[{format,size,file:name,original_name:originalName}]}]}}}]);
+    const result=await Product.updateOne({_id:productId,$or:[{available_sizes:savedSize},{'size_configs.alpha':savedSize}]},[{$set:{digital_file_map:{$concatArrays:[{$filter:{input:{$ifNull:['$digital_file_map',[]]},as:'entry',cond:{$not:[{$and:[{$eq:['$$entry.format',{$literal:format}]},{$in:['$$entry.size',{$literal:replacedSizes}]}]}]}}},{$literal:[{format,size,file:name,original_name:originalName}]}]}}}],{updatePipeline:true});
     if(!result.matchedCount)fail('Product sizes changed. Reload the editor.');
   } catch(error) {await fs.unlink(path.join(directory,name)).catch(()=>{});throw error;}
   return {success:true,mapped:true,format,size,fileName:originalName,fileType:ext.slice(1)};

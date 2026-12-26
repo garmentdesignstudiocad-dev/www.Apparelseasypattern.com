@@ -90,7 +90,7 @@ async function stage(productId, body, file) {
       });
     }
     if (updates.length) {
-      await Product.updateOne({ _id: productId }, updates.map(setObj => ({ $set: setObj })));
+      await Product.updateOne({ _id: productId }, updates.map(setObj => ({ $set: setObj })), { updatePipeline: true });
     }
   } catch (error) { await fs.unlink(destination).catch(() => {}); throw error; }
   return {

@@ -1263,7 +1263,7 @@ router.post('/products/:productId/pdf-preview/:slot', adminAuth, (req, res, next
           ]
         }
       }
-    }]);
+    }], { updatePipeline: true });
 
     if (previewResult.status === 'failed') {
       return res.status(422).json({ success: false, slot, status: 'failed', error: previewResult.error, preview: previewResult });
@@ -1306,7 +1306,7 @@ router.post('/products/:productId/pdf-preview/:slot/delete', adminAuth, async (r
           ]
         }
       }
-    }]);
+    }], { updatePipeline: true });
     return res.json({ success: true, slot, status: 'unavailable' });
   } catch (err) {
     return res.status(500).json({ error: 'Could not remove preview.' });

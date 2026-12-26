@@ -22,7 +22,7 @@ module.exports = async function confirmProductPayment(order, savedOrderId, payme
         { $cond: [{ $eq: ['$delivery_flow_version', 3] }, 'Pending', 'Confirmed'] }] }, '$shipping_status'] },
     notification_jobs: { $setUnion: [{ $ifNull: ['$notification_jobs', []] },
       [{ key: 'paid', event: 'payment_success', status: 'Paid' }]] },
-  } }]);
+  } }], { updatePipeline: true });
 
   const verified = await Order.findById(order._id).lean();
   if (!verified?.payment_verified_at || verified.payment_status !== 'paid' ||

@@ -11,6 +11,56 @@
   <link rel="stylesheet" href="/css/styles.css">
   <link rel="stylesheet" href="/css/admin-appearance.css">
 
+  <script>
+  function setupDirectMediaUploader(fieldId, previewImgId, isVideo) {
+    var fileInput = document.getElementById('file_' + fieldId);
+    var pathInput = document.getElementById(fieldId);
+    var previewEl = document.getElementById(previewImgId);
+    if (!fileInput || !pathInput || !previewEl) return;
+
+    fileInput.addEventListener('change', function(e) {
+      var file = e.target.files[0];
+      if (!file) return;
+
+      var isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+      var maxMB = isVideo ? 500 : isPdf ? 50 : 100;
+      var maxBytes = maxMB * 1024 * 1024;
+      if (file.size > maxBytes) {
+        alert('Selected file is too large! Maximum size allowed is ' + (maxMB + ' MB') + '.');
+        fileInput.value = '';
+        return;
+      }
+
+      if (previewEl.dataset.uploadObjectUrl) URL.revokeObjectURL(previewEl.dataset.uploadObjectUrl);
+      var objectUrl = URL.createObjectURL(file);
+      previewEl.dataset.uploadObjectUrl = objectUrl;
+      previewEl.src = objectUrl;
+      previewEl.style.display = 'block';
+      pathInput.value = '/uploads/' + file.name;
+    });
+  }
+
+  function clearMediaField(fieldId, previewImgId, defaultSrc) {
+    var fileInput = document.getElementById('file_' + fieldId);
+    var pathInput = document.getElementById(fieldId);
+    var previewEl = document.getElementById(previewImgId);
+    if (fileInput) fileInput.value = '';
+    if (pathInput) pathInput.value = defaultSrc || '';
+    if (previewEl) {
+      if (previewEl.dataset.uploadObjectUrl) {
+        URL.revokeObjectURL(previewEl.dataset.uploadObjectUrl);
+        delete previewEl.dataset.uploadObjectUrl;
+      }
+      if (defaultSrc) {
+        previewEl.src = defaultSrc;
+        previewEl.style.display = 'block';
+      } else {
+        previewEl.style.display = 'none';
+      }
+    }
+  }
+  </script>
+
   <style>
     .cms-layout {
       max-width: 1200px;
@@ -518,7 +568,6 @@
                 'home_eyebrow',
                 'homepage_heading',
                 'homepage_subheading',
-                'home_image_path',
                 'home_image_alt',
                 'home_floating_label',
                 'home_floating_text'
@@ -1204,58 +1253,6 @@
       }
     }
   </script>
-
-
-<!-- DIRECT COMPUTER MEDIA UPLOADER SCRIPT -->
-<script>
-function setupDirectMediaUploader(fieldId, previewImgId, isVideo) {
-  var fileInput = document.getElementById('file_' + fieldId);
-  var pathInput = document.getElementById(fieldId);
-  var previewEl = document.getElementById(previewImgId);
-  if (!fileInput || !pathInput || !previewEl) return;
-
-  fileInput.addEventListener('change', function(e) {
-    var file = e.target.files[0];
-    if (!file) return;
-
-    var isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-    var maxMB = isVideo ? 500 : isPdf ? 50 : 100;
-    var maxBytes = maxMB * 1024 * 1024;
-    if (file.size > maxBytes) {
-      alert('Selected file is too large! Maximum size allowed is ' + (maxMB + ' MB') + '.');
-      fileInput.value = '';
-      return;
-    }
-
-    if (previewEl.dataset.uploadObjectUrl) URL.revokeObjectURL(previewEl.dataset.uploadObjectUrl);
-    var objectUrl = URL.createObjectURL(file);
-    previewEl.dataset.uploadObjectUrl = objectUrl;
-    previewEl.src = objectUrl;
-    previewEl.style.display = 'block';
-    pathInput.value = '/uploads/' + file.name;
-  });
-}
-
-function clearMediaField(fieldId, previewImgId, defaultSrc) {
-  var fileInput = document.getElementById('file_' + fieldId);
-  var pathInput = document.getElementById(fieldId);
-  var previewEl = document.getElementById(previewImgId);
-  if (fileInput) fileInput.value = '';
-  if (pathInput) pathInput.value = defaultSrc || '';
-  if (previewEl) {
-    if (previewEl.dataset.uploadObjectUrl) {
-      URL.revokeObjectURL(previewEl.dataset.uploadObjectUrl);
-      delete previewEl.dataset.uploadObjectUrl;
-    }
-    if (defaultSrc) {
-      previewEl.src = defaultSrc;
-      previewEl.style.display = 'block';
-    } else {
-      previewEl.style.display = 'none';
-    }
-  }
-}
-</script>
 
 </body>
 </html>

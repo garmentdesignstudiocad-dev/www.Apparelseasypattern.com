@@ -111,6 +111,16 @@ async function purchaseAvailability(product, files) {
   }
   return {formats, files:readyFiles};
 }
+async function getSecurityDurations() {
+  let secSettings = null;
+  try {
+    secSettings = await require('../models/mongo/DigitalSecuritySettings').findOne({ key: 'default' }).lean();
+  } catch {}
+  const dlHours = Math.min(48, Math.max(24, Number(secSettings?.download_link_hours || 24)));
+  const onlineDays = Math.max(1, Number(secSettings?.online_access_days || 30));
+  return { dlHours, onlineDays };
+}
+
 async function ensure(id){
   let order=await Order.findById(id).select('+download_token +download_assets').lean();
   if(!order || order.payment_status!=='paid' || !order.payment_verified_at || order.order_status==='cancelled' || !order.items.length)return null;
@@ -152,8 +162,9 @@ async function ensure(id){
     if(!files.length)return null;
     for(const asset of files){if(!await filePath(asset.file))return null;if(!assets.some(existing=>existing.file===asset.file))assets.push(asset);}
   }
+  const { dlHours, onlineDays } = await getSecurityDurations();
   const issuedAt=new Date();
-  const grant={download_token:crypto.randomBytes(32).toString('hex'),digital_delivery_issued_at:issuedAt,download_expires_at:new Date(issuedAt.getTime()+86400000),download_assets:assets};
+  const grant={download_token:crypto.randomBytes(32).toString('hex'),digital_delivery_issued_at:issuedAt,download_expires_at:new Date(issuedAt.getTime()+dlHours*3600000),online_access_expires_at:new Date(issuedAt.getTime()+onlineDays*86400000),download_assets:assets};
   await Order.updateOne({_id:id,payment_status:'paid',payment_verified_at:{$ne:null},order_status:{$ne:'cancelled'},download_token:{$exists:false}},{$set:grant,$addToSet:{notification_jobs:{key:'digital-ready',event:'digital_ready',status:'Download ready'}}});
   return Order.findById(id).select('+download_token +download_assets').lean();
 }
@@ -165,9 +176,10 @@ async function reissue(id) {
   const order = await ensure(id);
   if (!order?.download_token || !order.download_assets?.length) return null;
   for (const asset of order.download_assets) if (!await filePath(asset.file)) return null;
+  const { dlHours, onlineDays } = await getSecurityDurations();
   const issuedAt = new Date();
   const updated = await Order.findOneAndUpdate({ _id:id, payment_status:'paid', payment_verified_at:{$ne:null}, order_status:{$ne:'cancelled'}, download_token:order.download_token }, {
-    $set:{download_token:crypto.randomBytes(32).toString('hex'),download_expires_at:new Date(issuedAt.getTime()+86400000),digital_delivery_issued_at:issuedAt},
+    $set:{download_token:crypto.randomBytes(32).toString('hex'),download_expires_at:new Date(issuedAt.getTime()+dlHours*3600000),online_access_expires_at:order.online_access_expires_at && order.online_access_expires_at > issuedAt ? order.online_access_expires_at : new Date(issuedAt.getTime()+onlineDays*86400000),digital_delivery_issued_at:issuedAt},
     $push:{notification_jobs:{key:crypto.randomUUID(),event:'digital_ready',status:'Download ready'}}
   }, {new:true}).select('+download_token +download_assets').lean();
   if (updated) await require('./notificationService').safeFlush('product_order',id);

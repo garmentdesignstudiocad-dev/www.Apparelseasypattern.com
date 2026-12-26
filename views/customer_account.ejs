@@ -466,6 +466,11 @@
                       Secure Downloads &rarr;
                     </a>
                   <% } %>
+                  <% if (order.payment_status === 'paid' && order.payment_verified_at && order.order_status !== 'cancelled' && order.items && order.items.some(i => Number(i.quantity || 0) > 0)) { %>
+                    <a href="/account/orders/<%= order._id %>/online-access" class="btn-download-action" style="background:#0B192C;color:#FFFFFF;box-shadow:none;margin-top:6px;">
+                      Online Access, Renewal &amp; History
+                    </a>
+                  <% } %>
                 </div>
               </div>
             </div>

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %> — <%= siteSettings?.store_name || 'Apparel Easy Patterns' %></title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/customer-experience.css">
+  <link rel="stylesheet" href="/css/storefront-theme.css">
+  <%- include('partials/theme') %>
+  <style>
+    .ds-wrap { max-width: 1080px; margin: 0 auto; padding: 32px 20px 64px; }
+    .ds-hero { background: #0B192C; color: #FFF; border-radius: 14px; padding: 24px; margin-bottom: 24px; }
+    .ds-hero h1 { margin: 0 0 6px; font-size: 26px; color: #FFF; }
+    .ds-card { background: #FFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+    .ds-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .ds-table th, .ds-table td { border-bottom: 1px solid #E2E8F0; padding: 8px 10px; text-align: left; }
+    .ds-alert { padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 13.5px; }
+    .ds-alert.ok { background: #ECFDF5; border: 1px solid #A7F3D0; color: #065F46; }
+    .ds-alert.warn { background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; }
+    .ds-alert.err { background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; }
+  </style>
+</head>
+<body>
+  <%- include('partials/header') %>
+  <main class="ds-wrap">
+    <section class="ds-hero">
+      <div style="font-size:12px;font-weight:700;color:#F59E0B;text-transform:uppercase;">Order #<%= String(order._id).slice(-8).toUpperCase() %></div>
+      <h1>Protected Digital Pattern Access &amp; History</h1>
+      <p style="margin:0;color:#CBD5E1;font-size:13.5px;">
+        Direct server download links are active for <%= settings.download_link_hours || 24 %> hours (24–48h window); protected online portal access stays active for <%= settings.online_access_days || 30 %> days.
+      </p>
+    </section>
+
+    <div id="dsAlert" class="ds-alert" style="display:none"></div>
+
+    <div class="ds-card">
+      <h2 style="margin-top:0;">Access Status</h2>
+      <p style="font-size:13.5px;margin:0 0 8px;">
+        <strong>24–48h Download Link:</strong>
+        <%= downloadActive ? ('Active until ' + new Date(order.download_expires_at).toLocaleString('en-IN')) : 'Expired' %>
+      </p>
+      <p style="font-size:13.5px;margin:0 0 14px;">
+        <strong>30-Day Protected Online Access:</strong>
+        <%= onlineActive ? ('Active until ' + new Date(order.online_access_expires_at).toLocaleDateString('en-IN')) : 'Expired' %>
+        (Renewals completed: <%= Number(order.access_renewal_count || 0) %>)
+      </p>
+
+      <% if (onlineActive) { %>
+        <% if (downloadActive && order.download_token) { %>
+          <a href="/downloads/<%= order.download_token %>" class="btn primary small">Open Secure Downloads &rarr;</a>
+        <% } %>
+        <div style="margin-top:14px;">
+          <h3>Purchased Pattern Specifications</h3>
+          <% if (order.download_assets && order.download_assets.length) { %>
+            <ul>
+              <% order.download_assets.forEach(a => { %>
+                <li><strong><%= a.name %></strong> — <%= a.watermark_pdf ? 'Customer-watermarked PDF' : 'Private Master CAD/Vector' %></li>
+              <% }) %>
+            </ul>
+          <% } else { %>
+            <p class="muted">Assets verified against your order record.</p>
+          <% } %>
+        </div>
+      <% } else { %>
+        <div class="ds-alert warn">
+          Your 30-day online access window has expired. Complete an access renewal payment below to restore 30-day online access and issue a new <%= settings.download_link_hours || 24 %>-hour download link.
+        </div>
+      <% } %>
+
+      <div style="margin-top:16px;padding-top:14px;border-top:1px solid #E2E8F0;">
+        <strong>Need fresh download links or extended portal access?</strong>
+        <p style="font-size:13px;color:#475569;margin:4px 0 10px;">
+          Access Renewal Fee: <strong>₹<%= Number(settings.renewal_fee ?? 99).toLocaleString('en-IN') %></strong> + <%= gstRate %>% GST
+          (restores <%= settings.online_access_days || 30 %> days online access + <%= settings.download_link_hours || 24 %>h download link).
+        </p>
+        <button type="button" id="btnRenewDigitalAccess" class="btn primary small">
+          Renew Digital Access &amp; Reissue Link
+        </button>
+      </div>
+
+      <div class="ds-alert" style="background:#F8FAFC;border:1px solid #E2E8F0;color:#475569;margin-top:16px;font-size:12.5px;">
+        <strong>Transparency Note:</strong> Supporting PDFs embed a customer-specific watermark for traceability. Server-hosted download links expire in 24–48 hours and online portal access expires in 30 days, whereas any ZIP or PDF copy already saved to your computer remains readable offline without server auto-expiry.
+      </div>
+    </div>
+
+    <section class="ds-card">
+      <h2 style="margin-top:0;">Download &amp; Access History (<%= logs.length %>)</h2>
+      <% if (!logs.length) { %>
+        <p class="muted">No download or portal view events recorded yet.</p>
+      <% } else { %>
+        <table class="ds-table">
+          <thead><tr><th>Timestamp</th><th>Event</th><th>File / Resource</th></tr></thead>
+          <tbody>
+            <% logs.forEach(l => { %>
+              <tr>
+                <td><%= new Date(l.createdAt).toLocaleString('en-IN') %></td>
+                <td><strong><%= l.access_type %></strong></td>
+                <td><%= l.asset_name || '-' %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      <% } %>
+      <div style="margin-top:14px;"><a href="/account" class="btn ghost small">&larr; Back to Account</a></div>
+    </section>
+  </main>
+  <%- include('partials/footer') %>
+  <% if (razorpayKeyId) { %><script src="https://checkout.razorpay.com/v1/checkout.js"></script><% } %>
+  <script>
+    (() => {
+      const csrf = <%- JSON.stringify(csrf) %>;
+      const orderId = <%- JSON.stringify(String(order._id)) %>;
+      const alertBox = document.getElementById('dsAlert');
+      function show(msg, kind = 'warn') { alertBox.textContent = msg; alertBox.className = 'ds-alert ' + kind; alertBox.style.display = 'block'; }
+
+      document.getElementById('btnRenewDigitalAccess')?.addEventListener('click', async () => {
+        try {
+          const res = await fetch(`/account/orders/${orderId}/renew-access`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ _csrf: csrf })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Renewal request failed.');
+          if (data.freeRenewal) { window.location.reload(); return; }
+          if (typeof Razorpay === 'undefined') { show('Renewal order prepared (' + data.razorpay_order_id + ').', 'warn'); return; }
+          const rzp = new Razorpay({
+            key: data.key,
+            amount: data.amount,
+            currency: data.currency || 'INR',
+            name: 'Apparel Easy Patterns',
+            description: 'Digital Pattern Access Renewal',
+            order_id: data.razorpay_order_id,
+            handler: async resp => {
+              const vRes = await fetch(`/account/orders/${orderId}/verify-renewal`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ _csrf: csrf, ...resp })
+              });
+              const vData = await vRes.json();
+              if (!vRes.ok) { show(vData.error || 'Verification failed.', 'err'); return; }
+              window.location.reload();
+            }
+          });
+          rzp.open();
+        } catch (err) {
+          show(err.message, 'err');
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title><%= title %></title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+  <%- include('../partials/admin_header') %>
+  <main class="container section">
+    <section class="admin-hero">
+      <div>
+        <p class="eyebrow">Digital Asset Governance</p>
+        <h1><%= title %></h1>
+        <p class="muted">Configure 24–48 hour secure download links, 30-day protected online access, customer-specific PDF watermarking, access renewal fees, and download audit logs.</p>
+      </div>
+    </section>
+
+    <% if (message) { %>
+      <div class="alert <%= messageType === 'error' ? 'alert-danger' : '' %>"><%= message %></div>
+    <% } %>
+
+    <section class="card" style="margin-bottom:24px;">
+      <div class="card-body">
+        <h2 style="margin-top:0;">Digital Access &amp; Expiry Rules</h2>
+        <form method="post" action="/admin/digital-security/settings" class="admin-settings-grid">
+          <label>Secure Download Link Validity (24–48 Hours)<input type="number" name="download_link_hours" min="24" max="48" value="<%= settings.download_link_hours ?? 24 %>" required></label>
+          <label>Protected Online Access Duration (Days)<input type="number" name="online_access_days" min="1" max="365" value="<%= settings.online_access_days ?? 30 %>" required></label>
+          <label>Access Renewal Fee (₹ + GST)<input type="number" name="renewal_fee" min="0" step="1" value="<%= settings.renewal_fee ?? 99 %>" required></label>
+          <label>Download Expiry Reminder Window (Hours Before)<input type="number" name="expiry_reminder_hours_before" min="1" max="48" value="<%= settings.expiry_reminder_hours_before ?? 6 %>"></label>
+          <label>Online Access Reminder Window (Days Before)<input type="number" name="online_expiry_reminder_days_before" min="1" max="30" value="<%= settings.online_expiry_reminder_days_before ?? 5 %>"></label>
+          <label class="full"><span><input type="checkbox" name="customer_watermark_enabled" <%= settings.customer_watermark_enabled !== false ? 'checked' : '' %>> Embed customer-specific reference watermark on supporting PDFs</span></label>
+          <div class="full"><button type="submit" class="btn primary">Save Digital Security Settings</button></div>
+        </form>
+        <form method="post" action="/admin/digital-security/send-expiry-notifications" style="margin-top:12px;">
+          <button type="submit" class="btn ghost">Run Expiry Check &amp; Notifications (<%= expiring.expiringDownloads.length %> Links / <%= expiring.expiringOnline.length %> Online)</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-body">
+        <h2 style="margin-top:0;">Download &amp; Access History (<%= logs.length %>)</h2>
+        <% if (!logs.length) { %>
+          <p class="muted">No digital access logs recorded yet.</p>
+        <% } else { %>
+          <div style="overflow-x:auto;">
+            <table style="width:100%;border-collapse:collapse;font-size:13px;">
+              <thead><tr style="background:#F8FAFC;border-bottom:2px solid #CBD5E1;text-align:left;"><th style="padding:8px;">Timestamp</th><th style="padding:8px;">Order ID</th><th style="padding:8px;">Event</th><th style="padding:8px;">Resource</th><th style="padding:8px;">Client Hash</th></tr></thead>
+              <tbody>
+                <% logs.forEach(l => { %>
+                  <tr style="border-bottom:1px solid #E2E8F0;">
+                    <td style="padding:8px;"><%= new Date(l.createdAt).toLocaleString('en-IN') %></td>
+                    <td style="padding:8px;"><%= String(l.order_id).slice(-8).toUpperCase() %></td>
+                    <td style="padding:8px;"><strong><%= l.access_type %></strong></td>
+                    <td style="padding:8px;"><%= l.asset_name || '-' %></td>
+                    <td style="padding:8px;"><code><%= l.ip_hash || '-' %></code></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

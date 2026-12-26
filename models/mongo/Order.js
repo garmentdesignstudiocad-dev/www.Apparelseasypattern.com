@@ -20,6 +20,10 @@ const OrderSchema = new Schema(
     shipping_version:{type:Number,default:0},shipping_notification_keys:{type:[String],default:[]},
     shipping_arranged_separately:{type:Boolean,default:false},
     download_token:{type:String,select:false},download_expires_at:Date,digital_delivery_issued_at:Date,
+    online_access_expires_at:{type:Date,default:null},
+    access_renewal_count:{type:Number,default:0},
+    download_expiry_notified_at:{type:Date,default:null},
+    online_expiry_notified_at:{type:Date,default:null},
     download_assets:{type:[new Schema({name:String,file:String,watermark_pdf:Boolean},{_id:false})],select:false,default:undefined},
     customer_id: {
       type: Schema.Types.ObjectId,

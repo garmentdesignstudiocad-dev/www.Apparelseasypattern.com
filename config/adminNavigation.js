@@ -23,6 +23,7 @@ module.exports = {
     ['/admin/rewards', 'Rewards & Points'],
     ['/admin/subscriptions', 'Subscriptions'],
     ['/admin/profit-protection', 'Bundles & Profit Protection'],
+    ['/admin/digital-security', 'Digital Security & Logs'],
     ['/admin/settings/paid-access', 'Paid Access Settings'], ['/admin/settings/gst', 'GST Settings'],
     ['/admin/settings/delivery', 'Delivery Settings'], ['/admin/settings/coupons', 'Coupons'],
     ['/admin/settings/couriers', 'Courier Settings'],

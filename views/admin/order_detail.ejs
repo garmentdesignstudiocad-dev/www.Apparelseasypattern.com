@@ -84,6 +84,17 @@
               <button class="btn small primary" type="submit">Update</button>
             </div>
           </form>
+          <% if (order.reward_points_awarded || order.reward_points_redeemed) { %>
+            <div style="margin-top:10px;font-size:12.5px;color:#334155;">
+              <% if (order.reward_points_redeemed) { %><div><strong>Reward Redeemed:</strong> <%= order.reward_points_redeemed %> pts (-₹<%= Number(order.reward_discount_amount || 0).toLocaleString('en-IN') %>)</div><% } %>
+              <% if (order.reward_points_awarded) { %><div><strong>Reward Awarded:</strong> <%= order.reward_points_awarded %> pts</div><% } %>
+            </div>
+          <% } %>
+          <% if (order.payment_status === 'paid') { %>
+            <form method="POST" action="/admin/orders/<%= order._id %>/refund" style="margin-top:10px">
+              <button class="btn small" type="submit" style="background:#FEE2E2;color:#991B1B;border:1px solid #FCA5A5;">Mark Refunded &amp; Reverse Reward Points</button>
+            </form>
+          <% } %>
         </div>
       </section>
     </div>

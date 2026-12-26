@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %> — <%= siteSettings?.store_name || 'Apparel Easy Patterns' %></title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/customer-experience.css">
+  <link rel="stylesheet" href="/css/storefront-theme.css">
+  <%- include('partials/theme') %>
+  <style>
+    .rw-wrap { max-width: 1120px; margin: 0 auto; padding: 32px 20px 64px; }
+    .rw-hero { background: #0B192C; color: #FFFFFF; border-radius: 14px; padding: 26px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
+    .rw-hero h1 { margin: 0 0 6px; font-size: 28px; color: #FFFFFF; }
+    .rw-balance { background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.18); border-radius: 12px; padding: 14px 20px; text-align: right; min-width: 220px; }
+    .rw-balance .pts { font-size: 30px; font-weight: 800; color: #F59E0B; line-height: 1.1; }
+    .rw-grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 22px; }
+    .rw-card { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 20px; }
+    .rw-card h2 { margin: 0 0 12px; font-size: 18px; color: #0B192C; }
+    .rw-alert { padding: 12px 14px; border-radius: 8px; margin-bottom: 18px; font-size: 13.5px; }
+    .rw-alert.warn { background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; }
+    .rw-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .rw-table th, .rw-table td { border-bottom: 1px solid #E2E8F0; padding: 9px 10px; text-align: left; }
+    .rw-table th { background: #F8FAFC; color: #0B192C; }
+    .rw-pill { display: inline-block; padding: 2px 9px; border-radius: 14px; font-size: 11px; font-weight: 700; }
+    .rw-pill.ok { background: #ECFDF5; color: #065F46; }
+    .rw-pill.lock { background: #F1F5F9; color: #475569; }
+    .rw-pill.rev { background: #FEF2F2; color: #991B1B; }
+    @media (max-width: 860px) { .rw-grid { grid-template-columns: 1fr; } .rw-balance { text-align: left; } }
+  </style>
+</head>
+<body>
+  <%- include('partials/header') %>
+
+  <main class="rw-wrap">
+    <section class="rw-hero">
+      <div>
+        <div style="font-size:12px;font-weight:700;color:#F59E0B;text-transform:uppercase;letter-spacing:0.06em;">Customer Loyalty Wallet</div>
+        <h1>AEP Reward Points</h1>
+        <p style="margin:0;color:#CBD5E1;font-size:13.5px;">Earn <strong><%= settings.points_per_rupee ?? 1 %> point per ₹1</strong> paid on eligible products (excluding GST). Every qualifying purchase extends validity by <strong><%= settings.extension_days ?? 30 %> days</strong>.</p>
+      </div>
+      <div class="rw-balance">
+        <div style="font-size:12px;color:#CBD5E1;">Available Balance</div>
+        <div class="pts"><%= Number(wallet.points_balance || 0).toLocaleString('en-IN') %> pts</div>
+        <div style="font-size:12px;color:#E2E8F0;margin-top:4px;">
+          <% if (wallet.points_balance > 0 && wallet.expires_at) { %>
+            Valid until <strong><%= new Date(wallet.expires_at).toLocaleDateString('en-IN') %></strong> (<%= daysRemaining %>d left)
+          <% } else { %>
+            No active expiring balance
+          <% } %>
+        </div>
+      </div>
+    </section>
+
+    <% if (expiringSoon) { %>
+      <div class="rw-alert warn">
+        <strong>Expiry Reminder:</strong> You have <strong><%= wallet.points_balance.toLocaleString('en-IN') %> points</strong> expiring in <strong><%= daysRemaining %> day(s)</strong>
+        on <%= new Date(wallet.expires_at).toLocaleDateString('en-IN') %>. Redeem at <a href="/checkout">Checkout</a> or complete a qualifying purchase to extend validity by <%= settings.extension_days || 30 %> days.
+      </div>
+    <% } %>
+
+    <div class="rw-grid">
+      <section class="rw-card">
+        <h2>Redemption Slabs</h2>
+        <p style="font-size:12.5px;color:#475569;margin:0 0 12px;">Select an unlocked slab during checkout once your order meets the minimum spend.</p>
+        <table class="rw-table">
+          <thead>
+            <tr><th>Points</th><th>Discount</th><th>Min Order</th><th>Status</th></tr>
+          </thead>
+          <tbody>
+            <% (settings.slabs || []).filter(s => s.active !== false).forEach(s => { %>
+              <% const unlocked = Number(wallet.points_balance || 0) >= Number(s.points); %>
+              <tr>
+                <td><strong><%= Number(s.points).toLocaleString('en-IN') %></strong></td>
+                <td>₹<%= Number(s.discount_amount).toLocaleString('en-IN') %></td>
+                <td>₹<%= Number(s.min_order_amount).toLocaleString('en-IN') %></td>
+                <td>
+                  <span class="rw-pill <%= unlocked ? 'ok' : 'lock' %>">
+                    <%= unlocked ? 'Unlocked' : 'Need ' + (Number(s.points) - Number(wallet.points_balance || 0)).toLocaleString('en-IN') + ' more' %>
+                  </span>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+        <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;">
+          <a href="/account" class="btn ghost small">&larr; Back to Account</a>
+          <a href="/products" class="btn primary small">Shop Patterns &rarr;</a>
+        </div>
+      </section>
+
+      <section class="rw-card">
+        <h2>Transaction History</h2>
+        <% if (!transactions.length) { %>
+          <p class="muted" style="font-size:13px;">No reward transactions yet. Points are credited once an online order payment is verified.</p>
+        <% } else { %>
+          <table class="rw-table">
+            <thead>
+              <tr><th>Date</th><th>Type</th><th>Points</th><th>Balance</th><th>Details</th></tr>
+            </thead>
+            <tbody>
+              <% transactions.forEach(t => { %>
+                <tr>
+                  <td><%= new Date(t.createdAt).toLocaleDateString('en-IN') %></td>
+                  <td>
+                    <span class="rw-pill <%= t.type === 'earn' ? 'ok' : (t.type === 'reversal' || t.type === 'expire' ? 'rev' : 'lock') %>">
+                      <%= t.type %>
+                    </span>
+                  </td>
+                  <td><strong><%= t.points > 0 ? ('+' + t.points.toLocaleString('en-IN')) : t.points.toLocaleString('en-IN') %></strong></td>
+                  <td><%= Number(t.balance_after || 0).toLocaleString('en-IN') %></td>
+                  <td><small><%= t.note %></small></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        <% } %>
+      </section>
+    </div>
+  </main>
+
+  <%- include('partials/footer') %>
+</body>
+</html>

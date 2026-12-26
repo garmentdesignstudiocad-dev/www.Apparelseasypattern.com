@@ -581,9 +581,31 @@
 
           <h3>Online Payment</h3>
 
+          <% const _rwSummary = typeof rewardSummary !== 'undefined' && rewardSummary ? rewardSummary : null; %>
+          <% if (_rwSummary && _rwSummary.settings?.enabled !== false && _rwSummary.wallet?.points_balance > 0) { %>
+            <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;padding:12px;margin-bottom:12px;">
+              <label for="reward-points-select" style="display:block;font-size:12.5px;font-weight:700;color:#92400E;margin-bottom:4px;">
+                Redeem Reward Points (<%= Number(_rwSummary.wallet.points_balance).toLocaleString('en-IN') %> pts available)
+              </label>
+              <select id="reward-points-select" style="width:100%;padding:8px;border:1px solid #FCD34D;border-radius:6px;font-size:13px;background:#FFF;">
+                <option value="0" data-discount="0" data-min="0">Do not redeem reward points</option>
+                <% (_rwSummary.settings.slabs || []).filter(s => s.active !== false).forEach(slab => { %>
+                  <option value="<%= slab.points %>" data-discount="<%= slab.discount_amount %>" data-min="<%= slab.min_order_amount %>" <%= Number(_rwSummary.wallet.points_balance) < Number(slab.points) ? 'disabled' : '' %>>
+                    <%= Number(slab.points).toLocaleString('en-IN') %> pts &rarr; ₹<%= Number(slab.discount_amount).toLocaleString('en-IN') %> off (Min order ₹<%= Number(slab.min_order_amount).toLocaleString('en-IN') %>)
+                  </option>
+                <% }) %>
+              </select>
+            </div>
+          <% } %>
+
           <div class="summary-row">
             <span>Product subtotal</span>
             <strong id="product-total">₹0.00</strong>
+          </div>
+
+          <div id="reward-discount-row" class="summary-row hidden" style="color:#059669;">
+            <span>Reward Points Discount</span>
+            <strong id="reward-discount-amount">-₹0.00</strong>
           </div>
 
           <div id="courier-payment-summary-row" class="summary-row delivery hidden">
@@ -700,12 +722,32 @@
       }
 
       function updateCheckoutTotals() {
-        productTotalElement.textContent = formatCurrency(productTotal);
-        const tax = Math.round(productTotal * 100 * gstRate / 100) / 100;
+        const rewardSelect = document.getElementById("reward-points-select");
+        let rewardDiscount = 0;
+        if (rewardSelect && Number(rewardSelect.value) > 0) {
+          const opt = rewardSelect.options[rewardSelect.selectedIndex];
+          const minOrder = Number(opt?.dataset?.min || 0);
+          if (productTotal >= minOrder) {
+            rewardDiscount = Number(opt?.dataset?.discount || 0);
+          } else {
+            rewardSelect.value = "0";
+          }
+        }
+        const netSubtotal = Math.max(0, productTotal - rewardDiscount);
+        const rRow = document.getElementById("reward-discount-row");
+        const rAmt = document.getElementById("reward-discount-amount");
+        if (rRow && rAmt) {
+          rRow.classList.toggle("hidden", rewardDiscount <= 0);
+          rAmt.textContent = "-₹" + Number(rewardDiscount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+        productTotalElement.textContent = formatCurrency(netSubtotal);
+        const tax = Math.round(netSubtotal * 100 * gstRate / 100) / 100;
         gstTotalElement.textContent = formatCurrency(tax);
-        const grandTotal = productTotal + tax;
+        const grandTotal = netSubtotal + tax;
         grandTotalElement.textContent = formatCurrency(grandTotal);
       }
+
+      document.getElementById("reward-points-select")?.addEventListener("change", updateCheckoutTotals);
 
       const freeDeliveryApplied = deliveryRequired && freeDeliveryEnabled && productTotal > freeDeliveryThreshold;
       const courierLabelEl = document.getElementById("courier-charge-label");
@@ -803,10 +845,11 @@
           proceedButton.textContent = "Preparing Payment...";
 
           try {
+            const rewardPointsSelected = Number(document.getElementById("reward-points-select")?.value || 0);
             const response = await fetch("/checkout", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ customer: customer, items: items, shipping: shipping })
+              body: JSON.stringify({ customer: customer, items: items, shipping: shipping, ...(rewardPointsSelected > 0 ? { reward_points: rewardPointsSelected } : {}) })
             });
 
             const json = await response.json();

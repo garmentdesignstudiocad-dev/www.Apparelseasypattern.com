@@ -20,6 +20,7 @@ module.exports = {
   ],
   'Pricing & Operations': [
     ['/admin/free-claims', 'Free Claims & Offers'],
+    ['/admin/rewards', 'Rewards & Points'],
     ['/admin/settings/paid-access', 'Paid Access Settings'], ['/admin/settings/gst', 'GST Settings'],
     ['/admin/settings/delivery', 'Delivery Settings'], ['/admin/settings/coupons', 'Coupons'],
     ['/admin/settings/couriers', 'Courier Settings'],

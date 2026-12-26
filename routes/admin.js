@@ -1612,6 +1612,9 @@ router.post('/orders/:id/status', adminAuth, async (req, res) => {
       order.notification_jobs.push(require('../services/notificationService').statusJob(status));
       order.order_status = status;
       await order.save();
+      if (status === 'cancelled') {
+        await require('../services/rewardPointsService').reverseForOrder(order, 'Order cancelled');
+      }
       await require('../services/notificationService').safeFlush('product_order',order._id);
     }
 
@@ -1619,6 +1622,25 @@ router.post('/orders/:id/status', adminAuth, async (req, res) => {
   } catch (err) {
     logError('Admin order status update error:', err);
     res.status(500).render('error', { title: 'Admin Error', message: 'Unable to update order status.' });
+  }
+});
+
+router.post('/orders/:id/refund', adminAuth, async (req, res) => {
+  try {
+    const order = await Order.findById(req.params.id);
+    if (!order) return res.status(404).redirect('/admin/orders');
+    if (order.payment_status === 'paid') {
+      order.payment_status = 'refunded';
+      order.refunded_at = new Date();
+      order.order_status = 'cancelled';
+      order.shipping_status = 'Cancelled';
+      await order.save();
+      await require('../services/rewardPointsService').reverseForOrder(order, 'Order refunded');
+    }
+    return res.redirect(`/admin/orders/${order._id}`);
+  } catch (err) {
+    logError('Admin order refund error:', err);
+    return res.status(500).render('error', { title: 'Admin Error', message: 'Unable to mark order refunded.' });
   }
 });
 

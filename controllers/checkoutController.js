@@ -94,6 +94,9 @@ async function getCheckoutPage(
   if (trialLimitError) return res.status(400).send(trialLimitError);
   const DeliverySettings = require('../models/mongo/DeliverySettings');
   const deliverySettings = await DeliverySettings.findOne({ key: 'default' }).lean() || {};
+  const rewardSummary = req.session?.customerId
+    ? await require('../services/rewardPointsService').getWalletSummary(req.session.customerId)
+    : null;
   res.render(
     'checkout',
     {
@@ -109,6 +112,7 @@ async function getCheckoutPage(
         gstRate,
       freeDeliveryEnabled: deliverySettings.free_delivery_enabled !== false,
       freeDeliveryThreshold: Number(deliverySettings.free_delivery_threshold ?? 15000),
+      rewardSummary,
     }
   );
 }
@@ -947,7 +951,21 @@ async function postCheckout(
     =======================================================
     */
 
-    const taxableAmount = productSubtotal;
+    let rewardRedemption = { redeemed: false, points: 0, discountAmount: 0, slab: null };
+    if (req.body.reward_points && Number(req.body.reward_points) > 0) {
+      try {
+        rewardRedemption = await require('../services/rewardPointsService').validateRedemption({
+          customerId: accountCustomer._id,
+          pointsRequested: req.body.reward_points,
+          eligibleSubtotal: productSubtotal
+        });
+      } catch (rewardErr) {
+        return res.status(400).json({ error: rewardErr.message });
+      }
+    }
+
+    const discountedSubtotal = Math.max(0, Number((productSubtotal - rewardRedemption.discountAmount).toFixed(2)));
+    const taxableAmount = discountedSubtotal;
 
 
     /*
@@ -1004,10 +1022,14 @@ async function postCheckout(
         created_at: Date.now(),
         customer: { name: customerPayload.name, email, phone: customerPhone },
         items,
+        reward_points: rewardRedemption.points,
         shipping: deliveryRequired ? { address, city, state, pincode } : {},
         summary: {
           destination: destination,
-          product_total: Number(productSubtotal.toFixed(2)),
+          product_total: Number(discountedSubtotal.toFixed(2)),
+          original_subtotal: Number(productSubtotal.toFixed(2)),
+          reward_points_redeemed: rewardRedemption.points,
+          reward_discount_amount: rewardRedemption.discountAmount,
           courier_charge: courierCharge,
           tax_rate: GST_RATE,
           tax_amount: Number(taxAmount.toFixed(2)),
@@ -1054,8 +1076,14 @@ async function postCheckout(
 
         subtotal:
           Number(
+            discountedSubtotal.toFixed(2)
+          ),
+        original_subtotal:
+          Number(
             productSubtotal.toFixed(2)
           ),
+        reward_points_redeemed: rewardRedemption.points,
+        reward_discount_amount: Number(rewardRedemption.discountAmount.toFixed(2)),
 
         addon_total:
           Number(
@@ -1362,7 +1390,7 @@ async function proceedWithPayment(req, res, next) {
     }
     return sendJson(payload);
   };
-  req.body = { customer: draft.customer, items: draft.items, shipping: draft.shipping };
+  req.body = { customer: draft.customer, items: draft.items, shipping: draft.shipping, reward_points: draft.reward_points || 0 };
   req.createRazorpayOrder = true;
   return postCheckout(req, res, next);
 }

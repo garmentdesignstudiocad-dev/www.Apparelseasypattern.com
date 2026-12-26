@@ -36,6 +36,26 @@ const OrderSchema = new Schema(
       type: Number,
       default: 0,
     },
+    original_subtotal: {
+      type: Number,
+      default: 0,
+    },
+    reward_points_redeemed: {
+      type: Number,
+      default: 0,
+    },
+    reward_discount_amount: {
+      type: Number,
+      default: 0,
+    },
+    reward_points_awarded: {
+      type: Number,
+      default: 0,
+    },
+    refunded_at: {
+      type: Date,
+      default: null,
+    },
 
     addon_total: {
       type: Number,

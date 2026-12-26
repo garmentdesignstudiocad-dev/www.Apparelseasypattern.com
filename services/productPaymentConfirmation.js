@@ -57,5 +57,6 @@ module.exports = async function confirmProductPayment(order, savedOrderId, payme
   }
   // On a persistence failure, the paid order and its durable job remain intact.
   // The same callback/webhook can repair the Payment record and flush safely.
+  await require('./rewardPointsService').onPaidOrderConfirmed(verified);
   await require('./notificationService').safeFlush('product_order', verified._id);
 };

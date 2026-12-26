@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title><%= title %></title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+  <%- include('../partials/admin_header') %>
+  <main class="container section">
+    <section class="admin-hero">
+      <div>
+        <p class="eyebrow">Loyalty &amp; Retention</p>
+        <h1><%= title %></h1>
+        <p class="muted">Configure earning rate, 30-day validity &amp; extension rules, redemption slabs, expiry reminders, and audit customer ledgers.</p>
+      </div>
+    </section>
+
+    <% if (message) { %>
+      <div class="alert <%= messageType === 'error' ? 'alert-danger' : '' %>"><%= message %></div>
+    <% } %>
+
+    <section class="card" style="margin-bottom:24px;">
+      <div class="card-body">
+        <h2 style="margin-top:0;">Reward Points Rules &amp; Redemption Slabs</h2>
+        <form method="post" action="/admin/rewards/settings" class="admin-settings-grid">
+          <label class="full">
+            <span>
+              <input type="checkbox" name="enabled" <%= settings.enabled !== false ? 'checked' : '' %>>
+              <strong>Enable Reward Points System</strong>
+            </span>
+          </label>
+          <label>
+            Points Earned Per ₹1 Paid (Excl. GST)
+            <input type="number" name="points_per_rupee" min="0" max="100" step="0.1" value="<%= settings.points_per_rupee ?? 1 %>" required>
+          </label>
+          <label>
+            Initial Points Validity (Days)
+            <input type="number" name="expiry_days" min="1" max="365" value="<%= settings.expiry_days ?? 30 %>" required>
+          </label>
+          <label>
+            Validity Extension on Qualifying Purchase (Days)
+            <input type="number" name="extension_days" min="1" max="365" value="<%= settings.extension_days ?? 30 %>" required>
+          </label>
+          <label>
+            Expiry Reminder Window (Days Before Expiry)
+            <input type="number" name="reminder_days_before_expiry" min="1" max="60" value="<%= settings.reminder_days_before_expiry ?? 7 %>" required>
+          </label>
+
+          <div class="full" style="margin-top:8px;">
+            <strong>Configured Redemption Slabs</strong>
+            <table style="width:100%;border-collapse:collapse;margin-top:6px;font-size:13px;">
+              <thead>
+                <tr style="background:#F8FAFC;border-bottom:1px solid #CBD5E1;text-align:left;">
+                  <th style="padding:8px;">Points Required</th>
+                  <th style="padding:8px;">Discount (₹)</th>
+                  <th style="padding:8px;">Minimum Order (₹)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% (settings.slabs || []).forEach(s => { %>
+                  <tr>
+                    <td style="padding:6px;"><input type="number" name="slab_points" min="1" value="<%= s.points %>" required></td>
+                    <td style="padding:6px;"><input type="number" name="slab_discount" min="1" value="<%= s.discount_amount %>" required></td>
+                    <td style="padding:6px;"><input type="number" name="slab_min_order" min="0" value="<%= s.min_order_amount %>" required></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="full" style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;">
+            <button type="submit" class="btn primary">Save Reward Settings</button>
+          </div>
+        </form>
+        <form method="post" action="/admin/rewards/send-expiry-reminders" style="margin-top:12px;">
+          <button type="submit" class="btn ghost">Check &amp; Dispatch Expiry Reminders (<%= expiring.length %> Expiring Soon)</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="card" style="margin-bottom:24px;">
+      <div class="card-body">
+        <h2 style="margin-top:0;">Customer Wallets (<%= wallets.length %>)</h2>
+        <% if (!wallets.length) { %>
+          <p class="muted">No customer reward wallets yet.</p>
+        <% } else { %>
+          <div style="overflow-x:auto;">
+            <table style="width:100%;border-collapse:collapse;font-size:13px;">
+              <thead>
+                <tr style="background:#F8FAFC;border-bottom:2px solid #CBD5E1;text-align:left;">
+                  <th style="padding:8px;">Customer</th>
+                  <th style="padding:8px;">Active Points</th>
+                  <th style="padding:8px;">Earned</th>
+                  <th style="padding:8px;">Redeemed</th>
+                  <th style="padding:8px;">Reversed</th>
+                  <th style="padding:8px;">Expires</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% wallets.forEach(w => { %>
+                  <tr style="border-bottom:1px solid #E2E8F0;">
+                    <td style="padding:8px;"><strong><%= w.customer?.name || 'Customer' %></strong><br><small><%= w.customer?.email || w.customer_id %></small></td>
+                    <td style="padding:8px;"><strong><%= Number(w.points_balance || 0).toLocaleString('en-IN') %></strong></td>
+                    <td style="padding:8px;"><%= Number(w.lifetime_earned || 0).toLocaleString('en-IN') %></td>
+                    <td style="padding:8px;"><%= Number(w.lifetime_redeemed || 0).toLocaleString('en-IN') %></td>
+                    <td style="padding:8px;"><%= Number(w.lifetime_reversed || 0).toLocaleString('en-IN') %></td>
+                    <td style="padding:8px;"><%= w.expires_at ? new Date(w.expires_at).toLocaleDateString('en-IN') : '-' %></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-body">
+        <h2 style="margin-top:0;">Recent Reward Transactions (<%= transactions.length %>)</h2>
+        <% if (!transactions.length) { %>
+          <p class="muted">No reward transactions recorded yet.</p>
+        <% } else { %>
+          <div style="overflow-x:auto;">
+            <table style="width:100%;border-collapse:collapse;font-size:13px;">
+              <thead>
+                <tr style="background:#F8FAFC;border-bottom:2px solid #CBD5E1;text-align:left;">
+                  <th style="padding:8px;">Date</th>
+                  <th style="padding:8px;">Customer</th>
+                  <th style="padding:8px;">Type</th>
+                  <th style="padding:8px;">Points</th>
+                  <th style="padding:8px;">Balance</th>
+                  <th style="padding:8px;">Note</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% transactions.forEach(t => { %>
+                  <tr style="border-bottom:1px solid #E2E8F0;">
+                    <td style="padding:8px;"><%= new Date(t.createdAt).toLocaleDateString('en-IN') %></td>
+                    <td style="padding:8px;"><%= t.customer?.email || t.customer_id %></td>
+                    <td style="padding:8px;"><strong><%= t.type %></strong></td>
+                    <td style="padding:8px;"><%= t.points %></td>
+                    <td style="padding:8px;"><%= t.balance_after %></td>
+                    <td style="padding:8px;"><small><%= t.note %></small></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

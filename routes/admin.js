@@ -154,6 +154,11 @@ function parseProductPayload(body) {
     trial_price: Number(body?.trial_price || 0),
     ...(body?.measurement_standard_price !== undefined ? { measurement_standard_price: String(body.measurement_standard_price).trim() === '' ? null : Number(body.measurement_standard_price) } : {}),
     ...(body?.measurement_large_price !== undefined ? { measurement_large_price: String(body.measurement_large_price).trim() === '' ? null : Number(body.measurement_large_price) } : {}),
+    ...(body?.making_cost !== undefined && String(body.making_cost).trim() !== '' ? { making_cost: Number(body.making_cost) } : {}),
+    ...(body?.physical_making_cost !== undefined && String(body.physical_making_cost).trim() !== '' ? { physical_making_cost: Number(body.physical_making_cost) } : {}),
+    ...(body?.trial_making_cost !== undefined && String(body.trial_making_cost).trim() !== '' ? { trial_making_cost: Number(body.trial_making_cost) } : {}),
+    ...(body?.minimum_margin_percent !== undefined && String(body.minimum_margin_percent).trim() !== '' ? { minimum_margin_percent: Math.max(0, Math.min(95, Number(body.minimum_margin_percent))) } : {}),
+    ...(body?.complete_bundle_savings !== undefined && String(body.complete_bundle_savings).trim() !== '' ? { complete_bundle_savings: Math.max(0, Math.min(1000, Number(body.complete_bundle_savings))) } : {}),
     ...(body?.mini_marker_included_sizes !== undefined && String(body.mini_marker_included_sizes).trim() !== '' ? { mini_marker_included_sizes: Math.max(1, Math.min(20, Math.round(Number(body.mini_marker_included_sizes) || 4))) } : {}),
     format_pricing: {
       dxf: Number(body?.format_dxf_price !== undefined && body?.format_dxf_price !== '' ? body.format_dxf_price : (Number(body?.base_price) || 399)),

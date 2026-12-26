@@ -69,6 +69,35 @@ const OrderSchema = new Schema(
       type: Number,
       default: 0,
     },
+    bundle_discount_amount: {
+      type: Number,
+      default: 0,
+    },
+    bundle_type: {
+      type: String,
+      default: '',
+    },
+    margin_protection_applied: {
+      type: Boolean,
+      default: false,
+    },
+    total_discount_capped: {
+      type: Boolean,
+      default: false,
+    },
+    high_value_free_product_id: {
+      type: Schema.Types.ObjectId,
+      ref: 'Product',
+      default: null,
+    },
+    high_value_free_product_name: {
+      type: String,
+      default: '',
+    },
+    high_value_free_product_size: {
+      type: String,
+      default: '',
+    },
     refunded_at: {
       type: Date,
       default: null,

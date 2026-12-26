@@ -1651,6 +1651,30 @@
               <small style="color:#64748B;font-size:12px;margin-top:4px;display:block">Enter 0 to include Tech Pack for free or set standalone price.</small>
             </div>
 
+            <!-- Profit Protection & Making Costs -->
+            <div style="background:#F8FAFC;border:1px solid var(--admin-border);border-radius:10px;padding:14px;margin-bottom:16px">
+              <div style="font-size:13px;font-weight:700;color:var(--admin-navy);margin-bottom:8px">
+                Making Costs, Margin Floor &amp; Complete Bundle Savings
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                <label><span style="font-size:12px;font-weight:600;color:#334155">Digital Making Cost (₹)</span>
+                  <input type="number" name="making_cost" min="0" step="1" value="<%= productForm.making_cost ?? 0 %>" style="width:100%;padding:6px 10px;border:1px solid var(--admin-border);border-radius:6px;font-size:13px">
+                </label>
+                <label><span style="font-size:12px;font-weight:600;color:#334155">Hard Copy Making Cost (₹)</span>
+                  <input type="number" name="physical_making_cost" min="0" step="1" value="<%= productForm.physical_making_cost ?? 0 %>" style="width:100%;padding:6px 10px;border:1px solid var(--admin-border);border-radius:6px;font-size:13px">
+                </label>
+                <label><span style="font-size:12px;font-weight:600;color:#334155">Trial Sample Making Cost (₹)</span>
+                  <input type="number" name="trial_making_cost" min="0" step="1" value="<%= productForm.trial_making_cost ?? 0 %>" style="width:100%;padding:6px 10px;border:1px solid var(--admin-border);border-radius:6px;font-size:13px">
+                </label>
+                <label><span style="font-size:12px;font-weight:600;color:#334155">Minimum Margin Floor (%)</span>
+                  <input type="number" name="minimum_margin_percent" min="0" max="95" step="1" value="<%= productForm.minimum_margin_percent ?? 20 %>" style="width:100%;padding:6px 10px;border:1px solid var(--admin-border);border-radius:6px;font-size:13px">
+                </label>
+                <label class="full" style="grid-column:1 / -1;"><span style="font-size:12px;font-weight:600;color:#334155">Complete Bundle Savings (₹200–₹300)</span>
+                  <input type="number" name="complete_bundle_savings" min="0" max="1000" step="1" value="<%= productForm.complete_bundle_savings ?? 250 %>" style="width:100%;padding:6px 10px;border:1px solid var(--admin-border);border-radius:6px;font-size:13px">
+                </label>
+              </div>
+            </div>
+
             <!-- Size Chart Management -->
             <div style="background:#F8FAFC;border:1px solid var(--admin-border);border-radius:10px;padding:14px;margin-bottom:16px">
               <div style="font-size:13px;font-weight:700;color:var(--admin-navy);margin-bottom:6px">

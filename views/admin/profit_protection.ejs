@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title><%= title %></title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+  <%- include('../partials/admin_header') %>
+  <main class="container section">
+    <section class="admin-hero">
+      <div>
+        <p class="eyebrow">Sales &amp; Margin Governance</p>
+        <h1><%= title %></h1>
+        <p class="muted">Configure Complete Bundle savings, Build Your Own Bundle discounts, stacking limits, Hard Copy &amp; Trial margin protection, ₹20,000 bonus free product eligibility, and audit product-wise making costs.</p>
+      </div>
+    </section>
+
+    <% if (message) { %>
+      <div class="alert <%= messageType === 'error' ? 'alert-danger' : '' %>"><%= message %></div>
+    <% } %>
+
+    <section class="card" style="margin-bottom:24px;">
+      <div class="card-body">
+        <h2 style="margin-top:0;">Bundle &amp; Discount Stacking Rules</h2>
+        <form method="post" action="/admin/profit-protection/settings" class="admin-settings-grid">
+          <input type="hidden" name="free_delivery_states_submitted" value="1">
+          <label class="full">
+            <span><input type="checkbox" name="enabled" <%= settings.enabled !== false ? 'checked' : '' %>> <strong>Enable Bundle Discounts &amp; Margin Protection</strong></span>
+          </label>
+          <label>Complete Bundle Min Savings (₹)<input type="number" name="complete_bundle_min_savings" min="0" value="<%= settings.complete_bundle_min_savings ?? 200 %>"></label>
+          <label>Complete Bundle Max Savings (₹)<input type="number" name="complete_bundle_max_savings" min="0" value="<%= settings.complete_bundle_max_savings ?? 300 %>"></label>
+          <label>Default Complete Bundle Savings (₹)<input type="number" name="complete_bundle_default_savings" min="0" value="<%= settings.complete_bundle_default_savings ?? 250 %>"></label>
+          <label>Custom Bundle Min Patterns<input type="number" name="build_bundle_min_items" min="2" max="20" value="<%= settings.build_bundle_min_items ?? 2 %>"></label>
+          <label>Custom Bundle Discount (%)<input type="number" name="build_bundle_discount_percent" min="0" max="50" value="<%= settings.build_bundle_discount_percent ?? 10 %>"></label>
+          <label>Max Combined Discount Cap (%)<input type="number" name="max_combined_discount_percent" min="0" max="80" value="<%= settings.max_combined_discount_percent ?? 25 %>"></label>
+          <label>Selected Free Product Spend Threshold (₹)<input type="number" name="high_value_free_product_threshold" min="0" value="<%= settings.high_value_free_product_threshold ?? 20000 %>"></label>
+
+          <label class="full"><span><input type="checkbox" name="protect_hard_copy_margin" <%= settings.protect_hard_copy_margin !== false ? 'checked' : '' %>> Protect Hard Copy margins (exclude from percentage subscription discounts &amp; enforce cost floor)</span></label>
+          <label class="full"><span><input type="checkbox" name="protect_trial_margin" <%= settings.protect_trial_margin !== false ? 'checked' : '' %>> Protect Trial Sample margins</span></label>
+          <label class="full"><span><input type="checkbox" name="block_special_400_with_subscription" <%= settings.block_special_400_with_subscription !== false ? 'checked' : '' %>> Block ₹400 reward slab on ₹1,500 orders from automatically stacking with subscription discounts</span></label>
+
+          <div class="full">
+            <strong>Eligible Bonus Free Products (on purchases &ge; ₹<%= Number(settings.high_value_free_product_threshold ?? 20000).toLocaleString('en-IN') %>)</strong>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;">
+              <% products.forEach(p => { %>
+                <% const sel = (settings.high_value_free_product_ids || []).some(id => String(id) === String(p._id)); %>
+                <label style="display:inline-flex;align-items:center;gap:6px;background:#F8FAFC;border:1px solid #CBD5E1;padding:5px 10px;border-radius:6px;">
+                  <input type="checkbox" name="high_value_free_product_ids" value="<%= p._id %>" <%= sel ? 'checked' : '' %>>
+                  <span><%= p.name %></span>
+                </label>
+              <% }) %>
+            </div>
+          </div>
+
+          <div class="full">
+            <strong>Eligible Indian States for Free Delivery &gt; ₹<%= Number(deliverySettings.free_delivery_threshold ?? 15000).toLocaleString('en-IN') %> (leave all unchecked to allow all Indian States/UTs)</strong>
+            <select name="free_delivery_eligible_states" multiple size="5" style="width:100%;margin-top:6px;">
+              <% indiaStates.forEach(st => { %>
+                <option value="<%= st %>" <%= (deliverySettings.free_delivery_eligible_states || []).includes(st) ? 'selected' : '' %>><%= st %></option>
+              <% }) %>
+            </select>
+          </div>
+
+          <div class="full"><button type="submit" class="btn primary">Save Profit Protection Rules</button></div>
+        </form>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-body">
+        <h2 style="margin-top:0;">Product-Wise Making Cost &amp; Margin Calculation</h2>
+        <div style="overflow-x:auto;">
+          <table style="width:100%;border-collapse:collapse;font-size:13px;">
+            <thead>
+              <tr style="background:#F8FAFC;border-bottom:2px solid #CBD5E1;text-align:left;">
+                <th style="padding:8px;">Product</th>
+                <th style="padding:8px;">Digital (Sell / Cost / Margin)</th>
+                <th style="padding:8px;">Digital Floor</th>
+                <th style="padding:8px;">Hard Copy (Sell / Cost / Margin)</th>
+                <th style="padding:8px;">Trial (Sell / Cost / Margin)</th>
+                <th style="padding:8px;">Edit</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% margins.forEach(m => { %>
+                <tr style="border-bottom:1px solid #E2E8F0;">
+                  <td style="padding:8px;"><strong><%= m.product.name %></strong><br><small>Min Margin: <%= m.minimum_margin_percent %>%</small></td>
+                  <td style="padding:8px;">₹<%= m.base_price %> / ₹<%= m.making_cost %> &rarr; <strong>₹<%= m.digital_margin_amount %> (<%= m.digital_margin_percent %>%)</strong></td>
+                  <td style="padding:8px;">₹<%= m.digital_floor_price %></td>
+                  <td style="padding:8px;">₹<%= m.physical_price %> / ₹<%= m.physical_making_cost %> &rarr; <strong>₹<%= m.physical_margin_amount %> (<%= m.physical_margin_percent %>%)</strong></td>
+                  <td style="padding:8px;">₹<%= m.trial_price %> / ₹<%= m.trial_making_cost %> &rarr; <strong>₹<%= m.trial_margin_amount %> (<%= m.trial_margin_percent %>%)</strong></td>
+                  <td style="padding:8px;"><a class="btn small ghost" href="/admin/products/<%= m.product._id %>/edit">Costs</a></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

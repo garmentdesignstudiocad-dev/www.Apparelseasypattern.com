@@ -25,14 +25,28 @@ router.get('/cart', async (req, res, next) => {
   try {
   const cart = await require('../services/refreshTechPackCart')(ensureCart(req));
   const DeliverySettings = require('../models/mongo/DeliverySettings');
-  const deliverySettings = await DeliverySettings.findOne({ key: 'default' }).lean() || {};
+  const rewardService = require('../services/rewardPointsService');
+  const profitService = require('../services/profitProtectionService');
+  const [deliverySettings, rewardSettings, profitSettings] = await Promise.all([
+    DeliverySettings.findOne({ key: 'default' }).lean(),
+    rewardService.getSettings(),
+    profitService.getSettings()
+  ]);
+  const prods = cart.length
+    ? await Product.find({ _id: { $in: cart.map(i => i.product_id).filter(Boolean) } }).lean()
+    : [];
+  const prodsMap = new Map(prods.map(p => [String(p._id), p]));
+  const bundleEstimate = profitService.calculateBundleSavings({ items: cart, productsById: prodsMap, settings: profitSettings });
 
   res.render('cart', {
     title: 'Cart',
     cart,
     gstRate: await pricing.taxRate(),
-    freeDeliveryEnabled: deliverySettings.free_delivery_enabled !== false,
-    freeDeliveryThreshold: Number(deliverySettings.free_delivery_threshold ?? 15000)
+    freeDeliveryEnabled: deliverySettings ? deliverySettings.free_delivery_enabled !== false : true,
+    freeDeliveryThreshold: Number(deliverySettings?.free_delivery_threshold ?? 15000),
+    rewardSettings,
+    profitSettings,
+    bundleEstimate
   });
   } catch(error) { next(error); }
 });

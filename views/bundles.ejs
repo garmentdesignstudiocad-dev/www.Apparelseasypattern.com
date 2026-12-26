@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %> — <%= siteSettings?.store_name || 'Apparel Easy Patterns' %></title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/customer-experience.css">
+  <link rel="stylesheet" href="/css/storefront-theme.css">
+  <%- include('partials/theme') %>
+  <style>
+    .bnd-wrap { max-width: 1160px; margin: 0 auto; padding: 32px 20px 64px; }
+    .bnd-hero { background: #0B192C; color: #FFF; border-radius: 14px; padding: 26px; margin-bottom: 24px; }
+    .bnd-hero h1 { margin: 0 0 8px; font-size: 28px; color: #FFF; }
+    .bnd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; margin-bottom: 28px; }
+    .bnd-card { background: #FFF; border: 1.5px solid #CBD5E1; border-radius: 12px; padding: 20px; }
+    .bnd-badge { display: inline-block; padding: 3px 10px; border-radius: 14px; font-size: 11.5px; font-weight: 700; background: #ECFDF5; color: #065F46; }
+    .bnd-builder { background: #FFF; border: 1.5px solid #D97706; border-radius: 12px; padding: 22px; }
+    .bnd-alert { padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-size: 13px; }
+    .bnd-alert.err { background: #FEF2F2; color: #991B1B; border: 1px solid #FECACA; }
+  </style>
+</head>
+<body>
+  <%- include('partials/header') %>
+  <main class="bnd-wrap">
+    <section class="bnd-hero">
+      <div style="font-size:12px;font-weight:700;color:#F59E0B;text-transform:uppercase;">Value Bundles &amp; Margin-Safe Savings</div>
+      <h1>Complete Pattern Bundles &amp; Build Your Own Bundle</h1>
+      <p style="margin:0;color:#CBD5E1;font-size:14px;">Save ₹<%= Number(settings.complete_bundle_min_savings ?? 200) %>–₹<%= Number(settings.complete_bundle_max_savings ?? 300) %> on Complete Single-Garment Bundles (Soft Copy + Measurement Chart + Tech Pack + Hard Copy), or mix <%= settings.build_bundle_min_items || 2 %>+ different patterns for <%= settings.build_bundle_discount_percent || 10 %>% off digital blocks.</p>
+    </section>
+
+    <div id="bundleAlert" class="bnd-alert err" style="display:none"></div>
+
+    <h2>Complete Bundles (₹<%= Number(settings.complete_bundle_min_savings ?? 200) %>–₹<%= Number(settings.complete_bundle_max_savings ?? 300) %> Savings)</h2>
+    <div class="bnd-grid">
+      <% products.forEach(p => { %>
+        <article class="bnd-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <strong><%= p.name %></strong>
+            <span class="bnd-badge">Save ₹<%= Number(p.completeSavings).toLocaleString('en-IN') %></span>
+          </div>
+          <p style="font-size:12.5px;color:#475569;margin:8px 0;">Includes Soft Copy (DXF/PDF/HPGL) + Measurement Chart + Basic Tech Pack + 180 GSM Hard Copy.</p>
+          <% if (p.completeEligible) { %>
+            <div style="font-size:13px;margin-bottom:10px;">
+              Original: <s>₹<%= Number(p.completeOriginalTotal).toLocaleString('en-IN') %></s> &rarr;
+              <strong style="color:#065F46;font-size:16px;">₹<%= Number(p.completeBundleTotal).toLocaleString('en-IN') %></strong>
+            </div>
+            <label style="display:block;font-size:12px;font-weight:700;margin-bottom:6px;">Select Size:
+              <select class="complete-bundle-size" data-product="<%= p._id %>" style="width:100%;padding:6px;margin-top:4px;border:1px solid #CBD5E1;border-radius:6px;">
+                <% p.sizes.forEach(sz => { %>
+                  <option value="<%= sz %>"><%= p.sizeDisplayMap[sz] || sz %></option>
+                <% }) %>
+              </select>
+            </label>
+            <button type="button" class="btn primary small btn-add-complete" data-product="<%= p._id %>" style="width:100%;">Add Complete Bundle to Cart</button>
+          <% } else { %>
+            <span style="font-size:12px;color:#64748B;">Complete bundle files not yet configured for this pattern.</span>
+          <% } %>
+        </article>
+      <% }) %>
+    </div>
+
+    <section class="bnd-builder">
+      <h2 style="margin-top:0;">Build Your Own Bundle (<%= settings.build_bundle_min_items || 2 %>+ Patterns = <%= settings.build_bundle_discount_percent || 10 %>% Off Digital)</h2>
+      <div id="customBundleList" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:16px;">
+        <% products.filter(p => p.sizes.length).forEach(p => { %>
+          <label style="border:1px solid #E2E8F0;border-radius:8px;padding:12px;background:#F8FAFC;display:block;">
+            <input type="checkbox" class="cb-prod-check" value="<%= p._id %>" data-price="<%= p.base_price || 0 %>">
+            <strong><%= p.name %></strong> (₹<%= Number(p.base_price || 0).toLocaleString('en-IN') %>)
+            <select class="cb-prod-size" data-product="<%= p._id %>" style="display:block;width:100%;margin-top:6px;padding:5px;border:1px solid #CBD5E1;border-radius:6px;">
+              <% p.sizes.forEach(sz => { %>
+                <option value="<%= sz %>"><%= p.sizeDisplayMap[sz] || sz %></option>
+              <% }) %>
+            </select>
+          </label>
+        <% }) %>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+        <div id="customBundleSummary" style="font-size:14px;font-weight:700;color:#0B192C;">Select at least <%= settings.build_bundle_min_items || 2 %> patterns</div>
+        <button type="button" id="btnAddCustomBundle" class="btn primary">Add Custom Bundle to Cart &rarr;</button>
+      </div>
+    </section>
+  </main>
+
+  <%- include('partials/footer') %>
+  <script>
+    (() => {
+      const minItems = <%= Number(settings.build_bundle_min_items || 2) %>;
+      const pct = <%= Number(settings.build_bundle_discount_percent || 10) %>;
+      const alertBox = document.getElementById('bundleAlert');
+      function showError(msg) { alertBox.textContent = msg; alertBox.style.display = 'block'; }
+
+      document.querySelectorAll('.btn-add-complete').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const pid = btn.dataset.product;
+          const size = document.querySelector(`.complete-bundle-size[data-product="${pid}"]`)?.value || '';
+          const res = await fetch('/bundles/add-complete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ product_id: pid, size })
+          });
+          const data = await res.json();
+          if (!res.ok) { showError(data.error || 'Could not add bundle.'); return; }
+          window.location.href = '/cart';
+        });
+      });
+
+      function updateCustomQuote() {
+        const checked = Array.from(document.querySelectorAll('.cb-prod-check:checked'));
+        const sumEl = document.getElementById('customBundleSummary');
+        const total = checked.reduce((s, c) => s + Number(c.dataset.price || 0), 0);
+        if (checked.length < minItems) {
+          sumEl.textContent = `Selected ${checked.length}/${minItems} patterns (add ${minItems - checked.length} more for ${pct}% savings)`;
+        } else {
+          const sav = Math.round(total * pct) / 100;
+          sumEl.textContent = `${checked.length} patterns: ₹${(total - sav).toLocaleString('en-IN')} (Saves ₹${sav.toLocaleString('en-IN')} at checkout)`;
+        }
+      }
+      document.querySelectorAll('.cb-prod-check').forEach(c => c.addEventListener('change', updateCustomQuote));
+
+      document.getElementById('btnAddCustomBundle')?.addEventListener('click', async () => {
+        const items = Array.from(document.querySelectorAll('.cb-prod-check:checked')).map(cb => ({
+          product_id: cb.value,
+          size: document.querySelector(`.cb-prod-size[data-product="${cb.value}"]`)?.value || ''
+        }));
+        const res = await fetch('/bundles/add-custom', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items })
+        });
+        const data = await res.json();
+        if (!res.ok) { showError(data.error || 'Could not add custom bundle.'); return; }
+        window.location.href = '/cart';
+      });
+    })();
+  </script>
+</body>
+</html>

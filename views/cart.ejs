@@ -587,20 +587,44 @@
 
           <%
             const _cartSubtotal = cart.reduce(function(sum, item) { return sum + Number(item.total || 0); }, 0);
+            const _bundleEst = typeof bundleEstimate !== 'undefined' && bundleEstimate ? bundleEstimate : { amount: 0, type: '' };
+            const _netCartEst = Math.max(0, _cartSubtotal - Number(_bundleEst.amount || 0));
             const _hasPhysical = cart.some(function(item) { return Number(item.physical_quantity || 0) > 0 || Number(item.trial_quantity || 0) > 0; });
             const _freeThreshold = typeof freeDeliveryThreshold !== 'undefined' ? Number(freeDeliveryThreshold) : 15000;
             const _freeEnabled = typeof freeDeliveryEnabled === 'undefined' ? true : Boolean(freeDeliveryEnabled);
             const _freeEligible = _hasPhysical && _freeEnabled && _cartSubtotal > _freeThreshold;
+            const _bonusThreshold = typeof profitSettings !== 'undefined' ? Number(profitSettings?.high_value_free_product_threshold ?? 20000) : 20000;
+            const _rwRate = typeof rewardSettings !== 'undefined' && rewardSettings?.enabled !== false ? Number(rewardSettings?.points_per_rupee ?? 1) : 0;
+            const _estPoints = Math.floor(_netCartEst * _rwRate);
+            const _slabs = typeof rewardSettings !== 'undefined' && Array.isArray(rewardSettings?.slabs) ? rewardSettings.slabs : [];
+            const _nextSlab = _slabs.find(s => Number(s.min_order_amount) > _cartSubtotal) || null;
           %>
+          <% if (Number(_bundleEst.amount || 0) > 0) { %>
+            <div class="summary-row" style="color:#065F46;">
+              <span><%= _bundleEst.type === 'complete_bundle' ? 'Complete Bundle Savings' : 'Build Your Own Bundle Savings' %></span>
+              <strong>-₹<%= Number(_bundleEst.amount).toLocaleString('en-IN') %></strong>
+            </div>
+          <% } %>
           <div class="summary-row">
             <span>Courier Shipping</span>
             <span><%= _freeEligible ? 'FREE across India' : (_hasPhysical ? 'Calculated / Arranged at checkout' : 'Instant Digital') %></span>
           </div>
           <% if (_freeEnabled && _hasPhysical) { %>
-            <div style="font-size:12px;padding:8px 10px;border-radius:8px;margin-bottom:10px;background:<%= _freeEligible ? '#ECFDF5' : '#FFFBEB' %>;color:<%= _freeEligible ? '#065F46' : '#92400E' %>;border:1px solid <%= _freeEligible ? '#A7F3D0' : '#FDE68A' %>">
-              <%= _freeEligible ? ('Free Delivery unlocked! Orders above ₹' + _freeThreshold.toLocaleString('en-IN') + ' ship free across India.') : ('Add ₹' + Math.max(1, Math.ceil(_freeThreshold + 1 - _cartSubtotal)).toLocaleString('en-IN') + ' more to unlock Free Delivery across India (above ₹' + _freeThreshold.toLocaleString('en-IN') + ').') %>
+            <div style="font-size:12px;padding:8px 10px;border-radius:8px;margin-bottom:8px;background:<%= _freeEligible ? '#ECFDF5' : '#FFFBEB' %>;color:<%= _freeEligible ? '#065F46' : '#92400E' %>;border:1px solid <%= _freeEligible ? '#A7F3D0' : '#FDE68A' %>">
+              <%= _freeEligible ? ('Free Delivery unlocked! Orders above ₹' + _freeThreshold.toLocaleString('en-IN') + ' ship free across eligible Indian states.') : ('Add ₹' + Math.max(1, Math.ceil(_freeThreshold + 1 - _cartSubtotal)).toLocaleString('en-IN') + ' more to unlock Free Delivery across India (above ₹' + _freeThreshold.toLocaleString('en-IN') + ').') %>
             </div>
           <% } %>
+          <% if (_rwRate > 0) { %>
+            <div style="font-size:12px;padding:8px 10px;border-radius:8px;margin-bottom:8px;background:#EFF6FF;color:#1E40AF;border:1px solid #BFDBFE;">
+              <strong>Rewards Estimate:</strong> Earn ~<strong><%= _estPoints.toLocaleString('en-IN') %> pts</strong> after payment verification.
+              <% if (_nextSlab) { %>
+                <br>Spend ₹<%= Math.ceil(_nextSlab.min_order_amount - _cartSubtotal).toLocaleString('en-IN') %> more to qualify for <%= Number(_nextSlab.points).toLocaleString('en-IN') %>-pt (₹<%= Number(_nextSlab.discount_amount).toLocaleString('en-IN') %>) slab threshold.
+              <% } %>
+            </div>
+          <% } %>
+          <div style="font-size:12px;padding:8px 10px;border-radius:8px;margin-bottom:10px;background:<%= _netCartEst >= _bonusThreshold ? '#ECFDF5' : '#F8FAFC' %>;color:<%= _netCartEst >= _bonusThreshold ? '#065F46' : '#334155' %>;border:1px solid <%= _netCartEst >= _bonusThreshold ? '#A7F3D0' : '#E2E8F0' %>;">
+            <%= _netCartEst >= _bonusThreshold ? ('Selected Free Bonus Product unlocked (Order >= ₹' + _bonusThreshold.toLocaleString('en-IN') + ')! Choose it at Checkout.') : ('Spend ₹' + Math.max(1, Math.ceil(_bonusThreshold - _netCartEst)).toLocaleString('en-IN') + ' more to unlock a Bonus Free Product at ₹' + _bonusThreshold.toLocaleString('en-IN') + '.') %>
+          </div>
 
           <div class="summary-row">
             <span>GST (<%= typeof gstRate === 'number' ? gstRate : 0 %>%)</span>

@@ -100,6 +100,19 @@ async function getCheckoutPage(
   const activeSubscription = req.session?.customerId
     ? await require('../services/subscriptionService').getActiveSubscription(req.session.customerId)
     : null;
+  const profitService = require('../services/profitProtectionService');
+  const [profitSettings, highValueEligibleProducts] = await Promise.all([
+    profitService.getSettings(),
+    profitService.getHighValueEligibleProducts()
+  ]);
+  const cartProds = cart.length
+    ? await Product.find({ _id: { $in: cart.map(i => i.product_id).filter(Boolean) } }).lean()
+    : [];
+  const bundleEstimate = profitService.calculateBundleSavings({
+    items: cart,
+    productsById: new Map(cartProds.map(p => [String(p._id), p])),
+    settings: profitSettings
+  });
   res.render(
     'checkout',
     {
@@ -117,6 +130,9 @@ async function getCheckoutPage(
       freeDeliveryThreshold: Number(deliverySettings.free_delivery_threshold ?? 15000),
       rewardSummary,
       activeSubscription,
+      profitSettings,
+      bundleEstimate,
+      highValueEligibleProducts,
     }
   );
 }
@@ -537,6 +553,7 @@ async function postCheckout(
     let trial_total = 0;
 
     const orderItems = [];
+    const productsById = new Map();
 
 
     /*
@@ -788,6 +805,8 @@ async function postCheckout(
       if(optionError)return res.status(400).json({error:optionError});
       const priced = pricing.itemPrice(product, selectedFiles, selectedAddons, item);
       const itemSubtotal = priced.digital;
+      productsById.set(String(product._id), product);
+      item.digital_subtotal = priced.digital;
 
 
       /*
@@ -943,20 +962,8 @@ async function postCheckout(
       : {};
     const DeliverySettings = require('../models/mongo/DeliverySettings');
     const deliverySettings = await DeliverySettings.findOne({ key: 'default' }).lean() || {};
-    const freeDeliveryEnabled = deliverySettings.free_delivery_enabled !== false;
-    const freeDeliveryThreshold = Number(deliverySettings.free_delivery_threshold ?? 15000);
-    const freeDeliveryApplied = Boolean(deliveryRequired && freeDeliveryEnabled && productSubtotal > freeDeliveryThreshold);
-    const courierCharge=0;
-    const deliveryInfo={...destination,zone:destination.region || '',free_delivery_applied:freeDeliveryApplied};
-
-    /*
-    =======================================================
-    TAXABLE AMOUNT
-    =======================================================
-    */
-
+    const profitService = require('../services/profitProtectionService');
     const activeSub = await require('../services/subscriptionService').getActiveSubscription(accountCustomer._id);
-    const subDiscount = require('../services/subscriptionService').discountForOrder(activeSub, subtotal);
 
     let rewardRedemption = { redeemed: false, points: 0, discountAmount: 0, slab: null };
     if (req.body.reward_points && Number(req.body.reward_points) > 0) {
@@ -971,8 +978,40 @@ async function postCheckout(
       }
     }
 
-    const totalDiscount = Number((subDiscount.amount + rewardRedemption.discountAmount).toFixed(2));
-    const discountedSubtotal = Math.max(0, Number((productSubtotal - totalDiscount).toFixed(2)));
+    const resolved = await profitService.resolveCheckoutPricing({
+      items,
+      productsById,
+      digitalSubtotal: subtotal,
+      physicalSubtotal: physical_total,
+      trialSubtotal: trial_total,
+      shippingState: state,
+      deliveryRequired,
+      deliverySettings,
+      activeSubscription: activeSub,
+      rewardRedemption
+    });
+
+    const freeDeliveryEnabled = resolved.freeDeliveryEnabled;
+    const freeDeliveryThreshold = resolved.freeDeliveryThreshold;
+    const freeDeliveryApplied = resolved.freeDeliveryApplied;
+    const courierCharge = 0;
+    const deliveryInfo = { ...destination, zone: destination.region || '', free_delivery_applied: freeDeliveryApplied };
+
+    let chosenBonusProduct = null;
+    let chosenBonusSize = '';
+    if (req.body.high_value_free_product_id) {
+      if (!resolved.bonusEligible) {
+        return res.status(400).json({ error: `Orders of ₹${resolved.bonusThreshold.toLocaleString('en-IN')} or above are required to claim the selected free product benefit.` });
+      }
+      const eligibleBonusList = await profitService.getHighValueEligibleProducts(resolved.settings);
+      chosenBonusProduct = eligibleBonusList.find(p => String(p._id) === String(req.body.high_value_free_product_id));
+      if (!chosenBonusProduct) {
+        return res.status(400).json({ error: 'Selected high-value free bonus product is unavailable.' });
+      }
+      chosenBonusSize = String(req.body.high_value_free_product_size || chosenBonusProduct.available_sizes?.[0] || '').trim().slice(0, 40);
+    }
+
+    const discountedSubtotal = resolved.discountedSubtotal;
     const taxableAmount = discountedSubtotal;
 
 
@@ -1031,16 +1070,24 @@ async function postCheckout(
         customer: { name: customerPayload.name, email, phone: customerPhone },
         items,
         reward_points: rewardRedemption.points,
+        high_value_free_product_id: chosenBonusProduct ? String(chosenBonusProduct._id) : '',
+        high_value_free_product_size: chosenBonusSize,
         shipping: deliveryRequired ? { address, city, state, pincode } : {},
         summary: {
           destination: destination,
           product_total: Number(discountedSubtotal.toFixed(2)),
           original_subtotal: Number(productSubtotal.toFixed(2)),
-          subscription_plan_code: activeSub?.plan_code || '',
-          subscription_discount_percent: subDiscount.percent,
-          subscription_discount_amount: subDiscount.amount,
-          reward_points_redeemed: rewardRedemption.points,
-          reward_discount_amount: rewardRedemption.discountAmount,
+          bundle_discount_amount: resolved.bundleDiscountAmount,
+          bundle_type: resolved.bundleType,
+          subscription_plan_code: resolved.subDiscountAmount > 0 ? (activeSub?.plan_code || '') : '',
+          subscription_discount_percent: resolved.subDiscountPercent,
+          subscription_discount_amount: resolved.subDiscountAmount,
+          reward_points_redeemed: resolved.rewardDiscountAmount > 0 ? rewardRedemption.points : 0,
+          reward_discount_amount: resolved.rewardDiscountAmount,
+          margin_protection_applied: resolved.marginProtectionApplied,
+          total_discount_capped: resolved.totalDiscountCapped,
+          stacking_blocked_notice: resolved.stackingBlockedNotice,
+          high_value_free_product_name: chosenBonusProduct?.name || '',
           courier_charge: courierCharge,
           tax_rate: GST_RATE,
           tax_amount: Number(taxAmount.toFixed(2)),
@@ -1093,12 +1140,19 @@ async function postCheckout(
           Number(
             productSubtotal.toFixed(2)
           ),
-        reward_points_redeemed: rewardRedemption.points,
-        reward_discount_amount: Number(rewardRedemption.discountAmount.toFixed(2)),
-        subscription_id: subDiscount.amount > 0 ? activeSub?._id : null,
-        subscription_plan_code: subDiscount.amount > 0 ? (activeSub?.plan_code || '') : '',
-        subscription_discount_percent: subDiscount.percent,
-        subscription_discount_amount: Number(subDiscount.amount.toFixed(2)),
+        reward_points_redeemed: resolved.rewardDiscountAmount > 0 ? rewardRedemption.points : 0,
+        reward_discount_amount: Number(resolved.rewardDiscountAmount.toFixed(2)),
+        subscription_id: resolved.subDiscountAmount > 0 ? activeSub?._id : null,
+        subscription_plan_code: resolved.subDiscountAmount > 0 ? (activeSub?.plan_code || '') : '',
+        subscription_discount_percent: resolved.subDiscountPercent,
+        subscription_discount_amount: Number(resolved.subDiscountAmount.toFixed(2)),
+        bundle_discount_amount: Number(resolved.bundleDiscountAmount.toFixed(2)),
+        bundle_type: resolved.bundleType,
+        margin_protection_applied: resolved.marginProtectionApplied,
+        total_discount_capped: resolved.totalDiscountCapped,
+        high_value_free_product_id: chosenBonusProduct ? chosenBonusProduct._id : null,
+        high_value_free_product_name: chosenBonusProduct?.name || '',
+        high_value_free_product_size: chosenBonusSize,
 
         addon_total:
           Number(
@@ -1405,7 +1459,7 @@ async function proceedWithPayment(req, res, next) {
     }
     return sendJson(payload);
   };
-  req.body = { customer: draft.customer, items: draft.items, shipping: draft.shipping, reward_points: draft.reward_points || 0 };
+  req.body = { customer: draft.customer, items: draft.items, shipping: draft.shipping, reward_points: draft.reward_points || 0, ...(draft.high_value_free_product_id ? { high_value_free_product_id: draft.high_value_free_product_id, high_value_free_product_size: draft.high_value_free_product_size } : {}) };
   req.createRazorpayOrder = true;
   return postCheckout(req, res, next);
 }

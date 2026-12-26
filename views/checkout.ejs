@@ -611,6 +611,25 @@
             <span id="sub-discount-label">Membership Discount</span>
             <strong id="sub-discount-amount">-₹0.00</strong>
           </div>
+          <div id="bundle-discount-row" class="summary-row hidden" style="color:#065F46;">
+            <span id="bundle-discount-label">Bundle Savings</span>
+            <strong id="bundle-discount-amount">-₹0.00</strong>
+          </div>
+          <div id="stacking-notice-banner" class="hidden" style="font-size:12px;color:#92400E;background:#FFFBEB;border:1px solid #FDE68A;padding:8px;border-radius:6px;margin-bottom:10px;">
+            Note: The ₹400 reward slab does not stack with subscription discounts.
+          </div>
+          <% const _hvProds = typeof highValueEligibleProducts !== 'undefined' ? highValueEligibleProducts : []; %>
+          <div id="high-value-bonus-box" class="hidden" style="background:#ECFDF5;border:1px solid #A7F3D0;border-radius:8px;padding:12px;margin-bottom:12px;">
+            <label for="high-value-free-product-select" style="display:block;font-size:12.5px;font-weight:700;color:#065F46;margin-bottom:4px;">
+              Unlocked! Select Your Bonus Free Pattern Product (&ge; ₹<%= typeof profitSettings !== 'undefined' ? Number(profitSettings?.high_value_free_product_threshold ?? 20000).toLocaleString('en-IN') : '20,000' %>)
+            </label>
+            <select id="high-value-free-product-select" style="width:100%;padding:7px;border:1px solid #6EE7B7;border-radius:6px;font-size:13px;background:#FFF;">
+              <option value="">Choose a bonus free pattern (optional)</option>
+              <% _hvProds.forEach(hp => { %>
+                <option value="<%= hp._id %>" data-size="<%= (hp.available_sizes && hp.available_sizes[0]) || 'M' %>"><%= hp.name %></option>
+              <% }) %>
+            </select>
+          </div>
 
           <div id="courier-payment-summary-row" class="summary-row delivery hidden">
             <span>Courier charges</span>
@@ -677,6 +696,8 @@
       const freeDeliveryEnabled = <%- JSON.stringify(typeof freeDeliveryEnabled === 'undefined' ? true : Boolean(freeDeliveryEnabled)) %>;
       const freeDeliveryThreshold = Number(<%- JSON.stringify(typeof freeDeliveryThreshold !== 'undefined' ? freeDeliveryThreshold : 15000) %>);
       const activeSubscription = <%- JSON.stringify(typeof activeSubscription !== 'undefined' && activeSubscription ? { plan_name: activeSubscription.plan_name, discount_tiers: activeSubscription.discount_tiers || [] } : null) %>;
+      const initialBundleEstimate = <%- JSON.stringify(typeof bundleEstimate !== 'undefined' && bundleEstimate ? bundleEstimate : { amount: 0, type: '' }) %>;
+      const checkoutProfitSettings = <%- JSON.stringify(typeof profitSettings !== 'undefined' && profitSettings ? { blockSpecial400WithSub: profitSettings.block_special_400_with_subscription !== false, bonusThreshold: Number(profitSettings.high_value_free_product_threshold ?? 20000) } : { blockSpecial400WithSub: true, bonusThreshold: 20000 }) %>;
 
       function isDeliveryRequired() {
         return cart.some(function (item) {
@@ -738,19 +759,39 @@
             rewardSelect.value = "0";
           }
         }
+        const bundleDiscount = Number(initialBundleEstimate?.amount || 0);
+        const bRow = document.getElementById("bundle-discount-row");
+        const bLabel = document.getElementById("bundle-discount-label");
+        const bAmt = document.getElementById("bundle-discount-amount");
+        if (bRow && bAmt) {
+          bRow.classList.toggle("hidden", bundleDiscount <= 0);
+          if (bLabel) bLabel.textContent = initialBundleEstimate?.type === "complete_bundle" ? "Complete Bundle Savings" : "Build Your Own Bundle Savings";
+          bAmt.textContent = "-" + formatCurrency(bundleDiscount);
+        }
+
         const digitalOnlyTotal = cart.reduce(function (sum, item) {
           return sum + Math.max(0, Number(item.total || 0) - Number(item.physical_quantity || 0) * Number(item.physical_price || 0) - Number(item.trial_quantity || 0) * Number(item.trial_price || 0));
         }, 0);
         let subDiscount = 0;
         let subPercent = 0;
-        if (activeSubscription && Array.isArray(activeSubscription.discount_tiers) && digitalOnlyTotal > 0) {
+        const subEligible = Math.max(0, digitalOnlyTotal - bundleDiscount);
+        if (activeSubscription && Array.isArray(activeSubscription.discount_tiers) && subEligible > 0) {
           const sortedTiers = [...activeSubscription.discount_tiers].sort((a, b) => Number(b.min_order_amount) - Number(a.min_order_amount));
-          const matchedTier = sortedTiers.find(t => digitalOnlyTotal >= Number(t.min_order_amount || 0));
+          const matchedTier = sortedTiers.find(t => subEligible >= Number(t.min_order_amount || 0));
           if (matchedTier && Number(matchedTier.discount_percent) > 0) {
             subPercent = Number(matchedTier.discount_percent);
-            subDiscount = Math.round(digitalOnlyTotal * subPercent) / 100;
+            subDiscount = Math.round(subEligible * subPercent) / 100;
           }
         }
+        const selectedPtsVal = Number(document.getElementById("reward-points-select")?.value || 0);
+        let stackingBlocked = false;
+        if (checkoutProfitSettings.blockSpecial400WithSub && selectedPtsVal === 5000 && subDiscount > 0) {
+          subDiscount = 0;
+          stackingBlocked = true;
+        }
+        const stackNoticeEl = document.getElementById("stacking-notice-banner");
+        if (stackNoticeEl) stackNoticeEl.classList.toggle("hidden", !stackingBlocked);
+
         const sRow = document.getElementById("sub-discount-row");
         const sLabel = document.getElementById("sub-discount-label");
         const sAmt = document.getElementById("sub-discount-amount");
@@ -759,7 +800,9 @@
           if (sLabel) sLabel.textContent = (activeSubscription?.plan_name || "Membership") + " Discount (" + subPercent + "%)";
           sAmt.textContent = "-" + formatCurrency(subDiscount);
         }
-        const netSubtotal = Math.max(0, productTotal - rewardDiscount - subDiscount);
+        const netSubtotal = Math.max(0, productTotal - bundleDiscount - rewardDiscount - subDiscount);
+        const bonusBoxEl = document.getElementById("high-value-bonus-box");
+        if (bonusBoxEl) bonusBoxEl.classList.toggle("hidden", netSubtotal < Number(checkoutProfitSettings.bonusThreshold || 20000));
         const rRow = document.getElementById("reward-discount-row");
         const rAmt = document.getElementById("reward-discount-amount");
         if (rRow && rAmt) {
@@ -845,6 +888,8 @@
               selected_files: item.selected_files || [],
               selected_addons: item.selected_addons || [],
               physical_quantity: item.physical_quantity || 0,
+              bundle_type: item.bundle_type || "",
+              is_custom_bundle: Boolean(item.is_custom_bundle),
               trial_sizes: item.trial_sizes || null,
               trial_quantity: item.trial_quantity || 0
             };
@@ -872,10 +917,19 @@
 
           try {
             const rewardPointsSelected = Number(document.getElementById("reward-points-select")?.value || 0);
+            const hvSel = document.getElementById("high-value-free-product-select");
+            const hvProdId = hvSel && hvSel.value ? hvSel.value : "";
+            const hvProdSize = hvSel && hvSel.value ? (hvSel.options[hvSel.selectedIndex]?.dataset?.size || "") : "";
             const response = await fetch("/checkout", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ customer: customer, items: items, shipping: shipping, ...(rewardPointsSelected > 0 ? { reward_points: rewardPointsSelected } : {}) })
+              body: JSON.stringify({
+                customer: customer,
+                items: items,
+                shipping: shipping,
+                ...(rewardPointsSelected > 0 ? { reward_points: rewardPointsSelected } : {}),
+                ...(hvProdId ? { high_value_free_product_id: hvProdId, high_value_free_product_size: hvProdSize } : {})
+              })
             });
 
             const json = await response.json();
